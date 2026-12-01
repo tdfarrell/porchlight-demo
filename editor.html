@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page editor · Porchlight demo</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/editor.css">
+</head>
+<body>
+<div class="demo-bar">Demo · changes save in this browser only · <a href="profile.html" target="_blank" rel="noopener">Open client page</a></div>
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <a class="logo" href="index.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="14" r="2.2" fill="#F2B544"/></svg>Porchlight</a>
+    <a href="#page" class="on">Page</a>
+    <a href="#properties">Properties</a>
+    <a href="#leads">Open house sign-ins</a>
+    <div class="me"><span class="av" id="navAv">JE</span><span><b id="navName">Jordan Ellis</b><small>Pro plan · demo</small></span></div>
+  </nav>
+
+  <main class="main">
+    <div class="head" id="page">
+      <div><h1>Your page</h1><p class="muted" id="pageMeta">porchlight.app/jordan</p></div>
+      <div class="head-actions">
+        <button class="btn" id="resetBtn">Reset demo</button>
+        <button class="btn btn-dark" id="addContentBtn">+ Add content</button>
+      </div>
+    </div>
+
+    <div class="card quick">
+      <div><h2>Add a home in 30 seconds</h2><p class="muted">Type the address. We check Connecticut's public sales records and fill in the sale price and date.</p></div>
+      <button class="btn btn-primary" id="quickAdd">Add a property</button>
+    </div>
+
+    <div class="list-head"><h2>Page sections</h2><span class="muted">Use the arrows to reorder</span></div>
+    <div class="card block">
+      <span class="ico">ID</span>
+      <span class="grow"><b>Profile header</b><small>Name, title, brokerage, stats, bio</small></span>
+      <button class="btn btn-sm" data-edit="profile">Edit</button>
+    </div>
+    <div id="blocks" class="blocks"></div>
+
+    <div class="list-head" id="properties"><h2>Properties</h2><button class="btn btn-sm" id="addProp2">+ Add</button></div>
+    <div id="propList" class="blocks"></div>
+
+    <div class="list-head" id="leads"><h2>Open house sign-ins</h2><span class="muted" id="leadCount"></span></div>
+    <div id="leadList" class="blocks"></div>
+  </main>
+
+  <aside class="preview" aria-label="Live preview">
+    <span class="eyebrow">Live preview</span>
+    <div class="phone"><iframe id="preview" src="profile.html" title="Client page preview"></iframe></div>
+    <a class="btn btn-sm" href="profile.html" target="_blank" rel="noopener">Open full page</a>
+  </aside>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dlg-head"><h2 id="dlgTitle"></h2><button class="x" id="dlgClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="dlgBody" class="dlg-body"></div>
+</dialog>
+
+<script src="assets/data.js"></script>
+<script src="assets/editor.js"></script>
+</body>
+</html>

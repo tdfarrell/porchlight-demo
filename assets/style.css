@@ -1,0 +1,57 @@
+:root {
+  --ink: #1B1F2A;
+  --navy: #14213D;
+  --navy-2: #2B3B60;
+  --amber: #F2B544;
+  --amber-dark: #8A5A12;
+  --star: #B7791F;
+  --green: #1D6B4A;
+  --green-bg: #E3F1E9;
+  --paper: #F4F2EE;
+  --line: #E2DED6;
+  --line-2: #D5D0C6;
+  --muted: #5B6170;
+  --soft: #C9D1E3;
+  --radius: 16px;
+  --display: 'Space Grotesk', system-ui, sans-serif;
+  --body: 'Inter', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--body); color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--display); margin: 0; }
+a { color: var(--navy); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-2); background: #fff; color: var(--navy); font-weight: 600; font-size: 14px; text-decoration: none; }
+.btn:hover { border-color: var(--navy); }
+.btn-primary { background: var(--amber); border-color: var(--amber); color: var(--navy); font-weight: 700; }
+.btn-primary:hover { background: #E9A92F; border-color: #E9A92F; }
+.btn-dark { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; }
+.btn-dark:hover { background: #0B1426; }
+.btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+.card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; }
+.badge-new { font-size: 10px; font-weight: 700; color: var(--amber-dark); background: #FBEBCB; padding: 2px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+.stars { color: var(--star); letter-spacing: 1px; }
+.muted { color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.field input, .field select, .field textarea { height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #C9C3B7; background: #fff; font-size: 14px; font-weight: 400; color: var(--ink); }
+.field textarea { height: auto; padding: 10px 12px; min-height: 90px; resize: vertical; line-height: 1.5; }
+.seg { display: grid; gap: 4px; background: #EEECE7; border-radius: 10px; padding: 4px; }
+.seg button { height: 38px; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; }
+.seg button[aria-pressed="true"] { background: #fff; color: var(--navy); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; width: 100%; text-align: left; }
+.switch .track { width: 44px; height: 26px; border-radius: 999px; background: #C9C3B7; position: relative; flex-shrink: 0; transition: background .15s; }
+.switch .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+.switch[aria-checked="true"] .track { background: var(--green); }
+.switch[aria-checked="true"] .track::after { left: 21px; }
+.switch small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 2000; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.demo-bar { background: var(--amber); color: var(--navy); font-size: 13px; font-weight: 600; text-align: center; padding: 8px 12px; }
+.demo-bar a { font-weight: 700; }
