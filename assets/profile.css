@@ -60,3 +60,33 @@
 .about p { margin: 0; font-size: 14px; line-height: 1.6; }
 .foot { padding: 22px 22px 28px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.5; color: var(--muted); }
 .foot b { color: var(--ink); }
+
+/* Homes block (shared) */
+.homes-body, .homes-side, .home-list { display: flex; flex-direction: column; gap: 10px; }
+.home-list { gap: 8px; }
+
+/* ---------- Desktop layout (≥1024px) ---------- */
+body.desk .profile { max-width: none; }
+body.desk .hero { padding: 0; }
+body.desk .hero-in { width: 100%; box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 24px 40px 36px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 48px; row-gap: 22px; align-items: center; }
+body.desk .hero-top { grid-column: 1 / -1; }
+body.desk .hero-id { grid-column: 1; grid-row: 2; }
+body.desk .stats { grid-column: 1; grid-row: 3; max-width: 520px; }
+body.desk .hero-actions { grid-column: 2; grid-row: 2 / span 2; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+body.desk .avatar { width: 104px; height: 104px; font-size: 38px; }
+body.desk .hero h1 { font-size: 40px; }
+body.desk .hero .sub { font-size: 15px; }
+body.desk .stat { padding: 14px; }
+body.desk .stat b { font-size: 24px; }
+body.desk .desk-cols { max-width: 1180px; margin: 0 auto; padding: 8px 40px 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 36px; align-items: start; }
+body.desk .desk-main, body.desk .desk-side { display: flex; flex-direction: column; min-width: 0; }
+body.desk .sec { padding: 30px 0 0; }
+body.desk .sec h2 { font-size: 22px; }
+body.desk .video { border-radius: 20px; }
+body.desk .homes-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+body.desk .homes-body.no-map { grid-template-columns: minmax(0, 1fr); }
+body.desk #map { height: 540px; }
+body.desk .homes-side { max-height: 540px; overflow-y: auto; padding-right: 4px; }
+body.desk .homes-body.no-map .homes-side { max-height: none; }
+body.desk .foot { max-width: 1180px; margin: 0 auto; padding: 36px 40px 40px; }
+body.desk .row:hover, body.desk .portal:hover { border-color: var(--navy); }

@@ -52,6 +52,7 @@
 
   <aside class="preview" aria-label="Live preview">
     <span class="eyebrow">Live preview</span>
+    <div class="seg pv-seg" role="group" aria-label="Preview size"><button type="button" aria-pressed="true" id="pvPhone">Phone</button><button type="button" aria-pressed="false" id="pvDesk">Desktop</button></div>
     <div class="phone"><iframe id="preview" src="profile.html" title="Client page preview"></iframe></div>
     <a class="btn btn-sm" href="profile.html" target="_blank" rel="noopener">Open full page</a>
   </aside>
@@ -60,6 +61,15 @@
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="dlg-head"><h2 id="dlgTitle"></h2><button class="x" id="dlgClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="dlgBody" class="dlg-body"></div>
+</dialog>
+
+<dialog id="deskDlg" class="desk-dlg" aria-label="Desktop preview">
+  <div class="browser-bar">
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="url">porchlight.app/<span id="deskSlug">jordan</span></span>
+    <button class="btn btn-sm" id="deskClose">Close preview</button>
+  </div>
+  <div class="desk-stage" id="deskStage"><iframe id="deskFrame" title="Client page desktop preview"></iframe></div>
 </dialog>
 
 <script src="assets/data.js"></script>

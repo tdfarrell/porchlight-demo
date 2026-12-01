@@ -15,20 +15,25 @@
   let S = PL.load();
   const ui = { filter: 'all', q: '', sel: null };
   let map = null, markerLayer = null;
+  const mq = window.matchMedia('(min-width: 1024px)');
+  let isDesk = mq.matches;
+  const MAIN = ['video', 'homes', 'about'];
 
+  function contactButtons() {
+    const a = S.agent;
+    return `<button class="save" id="saveBtn">Save contact</button>
+        <div class="contact-row">
+          <a href="tel:${e(tel(a.phone))}">${ICON.phone}Call</a>
+          <a href="sms:${e(tel(a.phone))}">${ICON.text}Text</a>
+          <a href="mailto:${e(a.email)}">${ICON.mail}Email</a>
+        </div>`;
+  }
   function stars(n) { return '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n)); }
   function tel(p) { return String(p || '').replace(/[^\d+]/g, ''); }
 
   const sections = {
     contact() {
-      const a = S.agent;
-      return `<section class="sec">
-        <button class="save" id="saveBtn">Save contact</button>
-        <div class="contact-row">
-          <a href="tel:${e(tel(a.phone))}">${ICON.phone}Call</a>
-          <a href="sms:${e(tel(a.phone))}">${ICON.text}Text</a>
-          <a href="mailto:${e(a.email)}">${ICON.mail}Email</a>
-        </div></section>`;
+      return `<section class="sec">${contactButtons()}</section>`;
     },
     video() {
       const src = PL.videoEmbed(S.video.url);
@@ -64,9 +69,10 @@
         <div class="chips" role="group" aria-label="Filter homes">
           ${[['all', 'All'], ['sold', 'Sold'], ['active', 'Active'], ['soon', 'Coming Soon']].map(([id, l]) => `<button class="chip" data-f="${id}" aria-pressed="${ui.filter === id}">${l}</button>`).join('')}
         </div>
-        ${m.showMap ? '<div id="map" role="region" aria-label="Map of homes"></div>' : ''}
-        <div id="selCard"></div>
-        <div id="homeList" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="homes-body${m.showMap ? '' : ' no-map'}">
+          ${m.showMap ? '<div id="map" role="region" aria-label="Map of homes"></div>' : ''}
+          <div class="homes-side"><div id="selCard"></div><div id="homeList" class="home-list"></div></div>
+        </div>
       </section>`;
     },
     about() {
@@ -83,9 +89,13 @@
   };
 
   function render() {
+    isDesk = mq.matches;
+    document.body.classList.toggle('desk', isDesk);
     const a = S.agent;
-    const html = `
-      <header class="hero">
+    const on = S.sections.filter((x) => x.on && sections[x.id]);
+    const contactOn = on.some((x) => x.id === 'contact');
+    const hero = `
+      <header class="hero"><div class="hero-in">
         <div class="hero-top"><span class="brand">${ICON.house}Porchlight</span><span class="pill" style="background:rgba(255,255,255,.12)">Demo · sample data</span></div>
         <div class="hero-id"><div class="avatar" aria-hidden="true">${e(PL.initials(a.name))}</div>
           <div><h1>${e(a.name)}</h1><span class="sub">${e(a.title)}</span><span class="sub">${e(a.brokerage)} · ${e(a.area)}</span></div></div>
@@ -94,10 +104,18 @@
           <div class="stat"><b>${S.reviews.google.connected ? e(S.reviews.google.rating) + '<span style="color:var(--amber)">★</span>' : '—'}</b><span>${S.reviews.google.connected ? e(S.reviews.google.count) + ' reviews' : 'reviews'}</span></div>
           <div class="stat"><b>${e(a.years)} yrs</b><span>in Connecticut</span></div>
         </div>
-      </header>
-      ${S.sections.filter((s) => s.on && sections[s.id]).map((s) => sections[s.id]()).join('')}
-      <footer class="foot"><b>${e(a.brokerage)}</b><span>[BROKERAGE ADDRESS] · [BROKER PHONE]</span><span>${e(a.name)}, CT License ${e(a.license)}</span><span>Sold homes matched to CT OPM real estate sales records where available. Reviews shown word for word.</span></footer>`;
-    document.getElementById('app').innerHTML = html;
+        ${isDesk && contactOn ? `<div class="hero-actions">${contactButtons()}</div>` : ''}
+      </div></header>`;
+    const foot = `<footer class="foot"><b>${e(a.brokerage)}</b><span>[BROKERAGE ADDRESS] · [BROKER PHONE]</span><span>${e(a.name)}, CT License ${e(a.license)}</span><span>Sold homes matched to CT OPM real estate sales records where available. Reviews shown word for word.</span></footer>`;
+    let bodyHtml;
+    if (isDesk) {
+      const main = on.filter((x) => MAIN.includes(x.id)).map((x) => sections[x.id]()).join('');
+      const side = on.filter((x) => !MAIN.includes(x.id) && x.id !== 'contact').map((x) => sections[x.id]()).join('');
+      bodyHtml = `<div class="desk-cols"><div class="desk-main">${main}</div><aside class="desk-side">${side}</aside></div>`;
+    } else {
+      bodyHtml = on.map((x) => sections[x.id]()).join('');
+    }
+    document.getElementById('app').innerHTML = hero + bodyHtml + foot;
     if (map) { map.remove(); map = null; }
     wire();
   }
@@ -194,6 +212,7 @@
     renderHomes();
   }
 
+  mq.addEventListener('change', () => render());
   window.addEventListener('storage', (ev) => { if (ev.key === PL_KEY) { S = PL.load(); render(); } });
   window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data === 'pl-refresh') { S = PL.load(); render(); } });
   render();

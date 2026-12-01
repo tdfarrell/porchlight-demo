@@ -18,8 +18,11 @@
 
   function save(msg) {
     PL.save(S);
-    const fr = document.getElementById('preview');
-    try { fr.contentWindow.postMessage('pl-refresh', location.origin); } catch (err) { fr.src = fr.src; }
+    ['preview', 'deskFrame'].forEach((id) => {
+      const fr = document.getElementById(id);
+      if (!fr || !fr.getAttribute('src')) return;
+      try { fr.contentWindow.postMessage('pl-refresh', location.origin); } catch (err) { fr.src = fr.src; }
+    });
     renderAll();
     if (msg) toast(msg);
   }
@@ -75,6 +78,32 @@
   $('#dlgClose').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
   window.addEventListener('storage', (ev) => { if (ev.key === PL_KEY) { S = PL.load(); renderAll(); } });
+
+  /* Desktop preview */
+  const deskDlg = document.getElementById('deskDlg');
+  const stage = document.getElementById('deskStage');
+  const deskFrame = document.getElementById('deskFrame');
+  function fitDesk() {
+    const w = Math.max(1280, stage.clientWidth);
+    const scale = stage.clientWidth / w;
+    deskFrame.style.width = w + 'px';
+    deskFrame.style.transform = `scale(${scale})`;
+    deskFrame.style.height = Math.ceil(stage.clientHeight / scale) + 'px';
+  }
+  function setPv(desk) {
+    $('#pvPhone').setAttribute('aria-pressed', String(!desk));
+    $('#pvDesk').setAttribute('aria-pressed', String(desk));
+  }
+  $('#pvDesk').addEventListener('click', () => {
+    $('#deskSlug').textContent = S.agent.name.toLowerCase().split(' ')[0].replace(/[^a-z]/g, '');
+    if (!deskFrame.getAttribute('src')) deskFrame.src = 'profile.html';
+    else deskFrame.contentWindow.postMessage('pl-refresh', location.origin);
+    deskDlg.showModal(); setPv(true); requestAnimationFrame(fitDesk);
+  });
+  $('#pvPhone').addEventListener('click', () => { if (deskDlg.open) deskDlg.close(); setPv(false); });
+  $('#deskClose').addEventListener('click', () => deskDlg.close());
+  deskDlg.addEventListener('close', () => setPv(false));
+  if (window.ResizeObserver) new ResizeObserver(() => { if (deskDlg.open) fitDesk(); }).observe(stage);
 
   function switchHtml(id, label, sub, on) {
     return `<button class="switch" role="switch" aria-checked="${!!on}" data-sw="${id}"><span><b style="font-size:14px">${e(label)}</b><small>${e(sub)}</small></span><span class="track"></span></button>`;

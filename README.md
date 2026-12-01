@@ -9,8 +9,8 @@ All people, listings and reviews in the demo are made up.
 | Page | What it shows |
 | --- | --- |
 | `index.html` | Short landing page with links to the two demo screens |
-| `profile.html` | What a client sees after tapping the card: save contact (downloads a real .vcf), video, reviews, portal links, a searchable and filterable property map, open house sign-in |
-| `editor.html` | The agent's editor: reorder and hide sections, add properties, link a video, connect reviews, add Zillow/Homes.com/Realtor.com links, map settings, edit profile, see sign-ins. A live preview updates as you save |
+| `profile.html` | What a client sees after tapping the card. One column on phones; on screens 1024px and wider it switches to a desktop layout (header with contact panel, main column with video, map and list side by side, sidebar with reviews and links): save contact (downloads a real .vcf), video, reviews, portal links, a searchable and filterable property map, open house sign-in |
+| `editor.html` | The agent's editor: reorder and hide sections, add properties, link a video, connect reviews, add Zillow/Homes.com/Realtor.com links, map settings, edit profile, see sign-ins. A live preview updates as you save, with Phone and Desktop preview modes |
 
 ## How data works
 
