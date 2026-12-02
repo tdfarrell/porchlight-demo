@@ -70,7 +70,7 @@
     const list = INDEX.agents.slice().sort((a, b) => String(b.updated || b.created || '').localeCompare(String(a.updated || a.created || '')));
     const counts = { invited: 0, active: 0, disabled: 0 };
     list.forEach((a) => { counts[a.status] = (counts[a.status] || 0) + 1; });
-    $('#dashMeta').textContent = list.length ? `${list.length} agents · ${counts.active} active · ${counts.invited} invited · ${counts.disabled} turned off` : 'No agents yet';
+    $('#dashMeta').textContent = list.length ? `${list.length} ${list.length === 1 ? "agent" : "agents"} · ${counts.active} active · ${counts.invited} invited · ${counts.disabled} turned off` : 'No agents yet';
     $('#setupNote').innerHTML = (!CFG.googleMapsKey || !CFG.adminEmail) ? `<div class="card setup"><b>Finish setup</b><p>${!CFG.adminEmail ? 'Add your email so invites tell agents where to reply. ' : ''}${!CFG.googleMapsKey ? 'Add a Google Maps API key to turn on live Google reviews. ' : ''}<a href="#" id="setupLink">Open settings</a></p></div>` : '';
     const sl = $('#setupLink'); if (sl) sl.addEventListener('click', (ev) => { ev.preventDefault(); openSettings(); });
     $('#rows').innerHTML = list.length ? list.map((a) => `<tr>
@@ -88,17 +88,23 @@
 
   document.addEventListener('click', (ev) => {
     const t = ev.target.closest('button');
-    if (!ev.target.closest('.menu')) $$('.menu-pop').forEach((m) => m.remove());
+    if (!ev.target.closest('.menu, .menu-pop')) closeMenus();
     if (!t) return;
     if (t.dataset.invite) openInvite(t.dataset.invite);
     else if (t.dataset.menu) toggleMenu(t);
-    else if (t.dataset.act) { $$('.menu-pop').forEach((m) => m.remove()); act(t.dataset.act, t.dataset.slug); }
+    else if (t.dataset.act) { closeMenus(); act(t.dataset.act, t.dataset.slug); }
   });
-  function toggleMenu(btn) {
-    const open = btn.parentElement.querySelector('.menu-pop');
+  function closeMenus() {
     $$('.menu-pop').forEach((m) => m.remove());
     $$('[data-menu]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
-    if (open) return;
+  }
+  window.addEventListener('resize', closeMenus);
+  window.addEventListener('scroll', closeMenus, true);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMenus(); });
+  function toggleMenu(btn) {
+    const wasOpen = btn.getAttribute('aria-expanded') === 'true';
+    closeMenus();
+    if (wasOpen) return;
     const a = INDEX.agents.find((x) => x.slug === btn.dataset.menu);
     if (!a) return;
     const pop = document.createElement('div');
@@ -109,8 +115,15 @@
       ${a.status !== 'active' ? `<button data-act="active" data-slug="${e(a.slug)}">Mark as active</button>` : ''}
       ${a.status !== 'disabled' ? `<button data-act="disabled" data-slug="${e(a.slug)}">Turn page off</button>` : `<button data-act="active" data-slug="${e(a.slug)}">Turn page back on</button>`}
       <button class="danger" data-act="delete" data-slug="${e(a.slug)}">Delete agent…</button>`;
-    btn.parentElement.appendChild(pop);
+    /* Attach to the page, not the table, so the table's scroll box can't clip it. */
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect();
+    pop.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    const below = window.innerHeight - r.bottom;
+    if (below < pop.offsetHeight + 12 && r.top > pop.offsetHeight + 12) pop.style.top = (r.top - pop.offsetHeight - 4) + 'px';
+    else pop.style.top = (r.bottom + 4) + 'px';
     btn.setAttribute('aria-expanded', 'true');
+    const firstItem = pop.querySelector('a, button'); if (firstItem) firstItem.focus();
   }
   async function act(what, slug) {
     if (what === 'link') return openLink(slug);

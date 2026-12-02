@@ -21,7 +21,7 @@ table.agents { width: 100%; border-collapse: collapse; font-size: 14px; min-widt
 .agent-cell small { display: block; color: var(--muted); font-size: 12px; }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .menu { position: relative; }
-.menu-pop { position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(11,20,38,.15); padding: 6px; display: flex; flex-direction: column; min-width: 190px; z-index: 20; }
+.menu-pop { position: fixed; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(11,20,38,.15); padding: 6px; display: flex; flex-direction: column; min-width: 200px; z-index: 1000; }
 .menu-pop button, .menu-pop a { text-align: left; border: none; background: none; padding: 10px 12px; border-radius: 8px; font-size: 14px; color: var(--ink); text-decoration: none; }
 .menu-pop button:hover, .menu-pop a:hover { background: #F4F2EE; }
 .menu-pop .danger { color: #B42318; }
