@@ -90,3 +90,10 @@ body.desk .homes-side { max-height: 540px; overflow-y: auto; padding-right: 4px;
 body.desk .homes-body.no-map .homes-side { max-height: none; }
 body.desk .foot { max-width: 1180px; margin: 0 auto; padding: 36px 40px 40px; }
 body.desk .row:hover, body.desk .portal:hover { border-color: var(--navy); }
+
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.video video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
+.photo-count { position: absolute; right: 4px; bottom: 4px; background: rgba(11,20,38,.75); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 6px; }
+.thumb { cursor: default; }
+button.thumb { cursor: pointer; }

@@ -1,0 +1,14 @@
+{
+  "agents": [
+    {
+      "slug": "jordan-ellis",
+      "name": "Jordan Ellis (sample)",
+      "email": "",
+      "brokerage": "Harbor & Elm Realty",
+      "status": "active",
+      "created": "2026-12-02T20:02:55.823Z",
+      "updated": "2026-12-02T20:02:55.823Z",
+      "homes": 7
+    }
+  ]
+}

@@ -1,5 +1,10 @@
+/* Porchlight client page.
+   Modes: live (window.PL_SLUG set by an agent's page) · preview (?preview=1, fed by the editor) · demo (localStorage). */
 (function () {
   if (window.self !== window.top) document.documentElement.classList.add('in-frame');
+  const params = new URLSearchParams(location.search);
+  const MODE = window.PL_SLUG ? 'live' : params.get('preview') ? 'preview' : 'demo';
+  const LIVE = MODE !== 'demo';
 
   const ICON = {
     house: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="14" r="2.2" fill="#F2B544"/></svg>',
@@ -12,56 +17,129 @@
     play: '<svg width="22" height="22" viewBox="0 0 24 24" fill="#14213D" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
   };
   const e = PL.esc;
-  let S = PL.load();
-  const ui = { filter: 'all', q: '', sel: null };
+  let S = null;
+  let CFG = { googleMapsKey: '', adminEmail: '' };
+  const ui = { filter: 'all', q: '', sel: null, photo: 0 };
   let map = null, markerLayer = null;
   const mq = window.matchMedia('(min-width: 1024px)');
   let isDesk = mq.matches;
   const MAIN = ['video', 'homes', 'about'];
+  let google = { key: '', data: null, state: 'idle' };
+
+  function stars(n) { const r = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★★★★★'.slice(0, r) + '☆☆☆☆☆'.slice(0, 5 - r); }
+  function tel(p) { return String(p || '').replace(/[^\d+]/g, ''); }
+  function first(name) { return String(name || '').split(' ')[0]; }
 
   function contactButtons() {
     const a = S.agent;
     return `<button class="save" id="saveBtn">Save contact</button>
-        <div class="contact-row">
-          <a href="tel:${e(tel(a.phone))}">${ICON.phone}Call</a>
-          <a href="sms:${e(tel(a.phone))}">${ICON.text}Text</a>
-          <a href="mailto:${e(a.email)}">${ICON.mail}Email</a>
-        </div>`;
+      <div class="contact-row">
+        ${a.phone ? `<a href="tel:${e(tel(a.phone))}">${ICON.phone}Call</a><a href="sms:${e(tel(a.phone))}">${ICON.text}Text</a>` : ''}
+        ${a.email ? `<a href="mailto:${e(a.email)}">${ICON.mail}Email</a>` : ''}
+      </div>`;
   }
-  function stars(n) { return '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n)); }
-  function tel(p) { return String(p || '').replace(/[^\d+]/g, ''); }
+
+  /* ---------- Google reviews ---------- */
+  function googleBlock() {
+    const g = S.reviews.google;
+    if (g.mode === 'sample') {
+      const n = g.show === 'all' ? S.reviews.samples.length : Number(g.show || 3);
+      return { rating: g.rating, count: g.count, url: '', items: S.reviews.samples.slice(0, n).map((r) => ({ ...r, source: 'Google' })), badge: 'Sample reviews' };
+    }
+    if (g.mode === 'places' && g.placeId && CFG.googleMapsKey) {
+      if (google.state === 'ok' && google.data) {
+        const n = g.show === 'all' ? 5 : Number(g.show || 3);
+        return { ...google.data, items: google.data.items.slice(0, n), badge: 'Live from Google' };
+      }
+      if (google.state !== 'error') { loadGoogle(); return { loading: true }; }
+    }
+    if ((g.mode === 'manual' || g.mode === 'places') && (g.rating || g.url)) {
+      return { rating: g.rating, count: g.count, url: g.url, items: [], badge: '' };
+    }
+    return null;
+  }
+
+  function loadMapsScript(key) {
+    if (window.google && window.google.maps && window.google.maps.importLibrary) return Promise.resolve();
+    if (window.__plMapsLoading) return window.__plMapsLoading;
+    window.__plMapsLoading = new Promise((resolve, reject) => {
+      window.__plMapsReady = resolve;
+      const s = document.createElement('script');
+      s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&loading=async&libraries=places&callback=__plMapsReady';
+      s.async = true; s.onerror = () => reject(new Error('maps failed'));
+      document.head.appendChild(s);
+    });
+    return window.__plMapsLoading;
+  }
+
+  async function loadGoogle() {
+    const g = S.reviews.google;
+    const key = g.placeId + '|' + CFG.googleMapsKey;
+    if (google.key === key && google.state !== 'idle') return;
+    google = { key, data: null, state: 'loading' };
+    try {
+      await loadMapsScript(CFG.googleMapsKey);
+      const { Place } = await window.google.maps.importLibrary('places');
+      const p = new Place({ id: g.placeId });
+      await p.fetchFields({ fields: ['displayName', 'rating', 'userRatingCount', 'reviews', 'googleMapsURI'] });
+      google.data = {
+        rating: p.rating, count: p.userRatingCount, url: p.googleMapsURI || g.url,
+        items: (p.reviews || []).map((r) => ({
+          who: (r.authorAttribution && r.authorAttribution.displayName) || 'Google user',
+          whoUrl: r.authorAttribution && r.authorAttribution.uri,
+          when: r.relativePublishTimeDescription || '',
+          stars: r.rating, text: typeof r.text === 'string' ? r.text : (r.text && r.text.text) || '', source: 'Google'
+        })).filter((r) => r.text)
+      };
+      google.state = 'ok';
+    } catch (err) {
+      google.state = 'error';
+    }
+    if (google.key === key) render();
+  }
 
   const sections = {
-    contact() {
-      return `<section class="sec">${contactButtons()}</section>`;
-    },
+    contact() { return `<section class="sec">${contactButtons()}</section>`; },
     video() {
-      const src = PL.videoEmbed(S.video.url);
-      const inner = src
-        ? `<iframe src="${e(src)}${S.video.captions ? (src.includes('?') ? '&' : '?') + 'cc_load_policy=1' : ''}" title="Video message from ${e(S.agent.name)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
-        : `<div class="video-empty"><span class="play">${ICON.play}</span><span style="font-size:14px;font-weight:600">A 60-second hello from ${e(S.agent.name.split(' ')[0])}</span><span style="font-size:12px;color:var(--soft)">Add a YouTube or Vimeo link in the editor to show a real video here.</span></div>`;
+      const v = S.video;
+      const file = PL.media(v.file);
+      const src = PL.videoEmbed(v.url);
+      let inner = '';
+      if (file) inner = `<video controls playsinline preload="metadata" src="${e(file)}"></video>`;
+      else if (src) inner = `<iframe src="${e(src)}${v.captions ? (src.includes('?') ? '&' : '?') + 'cc_load_policy=1' : ''}" title="Video message from ${e(S.agent.name)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+      else if (!LIVE) inner = `<div class="video-empty"><span class="play">${ICON.play}</span><span style="font-size:14px;font-weight:600">A 60-second hello from ${e(first(S.agent.name))}</span><span style="font-size:12px;color:var(--soft)">Add a video in the editor to show it here.</span></div>`;
+      else return '';
       return `<section class="sec"><h2>A quick hello</h2><div class="video">${inner}</div></section>`;
     },
     reviews() {
-      const g = S.reviews.google, z = S.reviews.zillow;
-      if (!g.connected && !z.connected) return '';
-      const n = g.show === 'all' ? S.reviews.items.length : Number(g.show || 3);
-      const items = g.connected ? S.reviews.items.slice(0, n) : [];
+      const g = googleBlock();
+      const z = S.reviews.zillow;
+      const zOk = z.rating || PL.safeUrl(z.url);
+      if (!g && !zOk) return '';
+      if (g && g.loading) return `<section class="sec"><div class="card reviews"><h2>Reviews</h2><p class="muted" style="margin:0;font-size:14px">Loading Google reviews…</p></div></section>`;
+      const zLine = z.rating ? `${e(z.rating)}★ on Zillow${z.count ? ` (${e(z.count)})` : ''}` : '';
+      const head = g && g.rating
+        ? `<div class="rating"><b>${e(Number(g.rating).toFixed(1))}</b><div><div class="stars" style="font-size:18px">${stars(g.rating)}</div><span class="muted" style="font-size:12px">${g.count ? e(g.count) + ' Google reviews' : 'Google rating'}${zLine ? ' · ' + zLine : ''}</span></div></div>`
+        : z.rating ? `<div class="rating"><b>${e(Number(z.rating).toFixed(1))}</b><div><div class="stars" style="font-size:18px">${stars(z.rating)}</div><span class="muted" style="font-size:12px">${z.count ? e(z.count) + ' Zillow reviews' : 'Zillow rating'}</span></div></div>` : '';
+      const items = g ? g.items : [];
+      const gUrl = g && PL.safeUrl(g.url);
+      const zUrl = PL.safeUrl(z.url);
       return `<section class="sec"><div class="card reviews">
-        <div class="sec-head"><h2>Reviews</h2>${g.connected ? '<span class="pill" style="color:var(--green);background:var(--green-bg)">Imported from Google · synced daily</span>' : ''}</div>
-        ${g.connected ? `<div class="rating"><b>${e(g.rating)}</b><div><div class="stars" style="font-size:18px">${stars(g.rating)}</div><span class="muted" style="font-size:12px">${e(g.count)} Google reviews${z.connected ? ` · ${e(z.rating)} on Zillow (${e(z.count)})` : ''}</span></div></div>` : `<div class="rating"><b>${e(z.rating)}</b><span class="muted" style="font-size:12px">${e(z.count)} Zillow reviews</span></div>`}
-        ${items.map((r) => `<div class="review"><div class="sec-head"><b style="font-size:13px">${e(r.who)}</b><span class="stars" style="font-size:12px">${stars(r.stars)}</span></div><p>${e(r.text)}</p><span class="muted" style="font-size:12px">${e(r.source)} · ${e(r.when)}</span></div>`).join('')}
-        <div class="two"><a class="btn" href="https://www.google.com/maps" target="_blank" rel="noopener">See all on Google</a><a class="btn btn-dark" href="https://www.google.com/maps" target="_blank" rel="noopener">Leave a review</a></div>
+        <div class="sec-head"><h2>Reviews</h2>${g && g.badge ? `<span class="pill" style="color:var(--green);background:var(--green-bg)">${e(g.badge)}</span>` : ''}</div>
+        ${head}
+        ${items.map((r) => `<div class="review"><div class="sec-head"><b style="font-size:13px">${PL.safeUrl(r.whoUrl) ? `<a href="${e(PL.safeUrl(r.whoUrl))}" target="_blank" rel="noopener" style="color:inherit">${e(r.who)}</a>` : e(r.who)}</b><span class="stars" style="font-size:12px">${stars(r.stars)}</span></div><p>${e(r.text)}</p><span class="muted" style="font-size:12px">${e(r.source)}${r.when ? ' · ' + e(r.when) : ''}</span></div>`).join('')}
+        ${g && g.badge === 'Live from Google' ? '<span class="muted" style="font-size:11px">Reviews provided by Google</span>' : ''}
+        ${gUrl || zUrl ? `<div class="two">${gUrl ? `<a class="btn" href="${e(gUrl)}" target="_blank" rel="noopener">Google reviews</a>` : ''}${zUrl ? `<a class="btn" href="${e(zUrl)}" target="_blank" rel="noopener">Zillow reviews</a>` : ''}</div>` : ''}
       </div></section>`;
     },
     portals() {
       const p = S.portals;
-      const list = [['Zillow', p.zillow, S.reviews.zillow.connected ? `Agent profile · ${S.reviews.zillow.count} reviews` : 'Agent profile'], ['Homes.com', p.homes, 'Agent profile'], ['Realtor.com', p.realtor, 'Agent profile']]
-        .filter(([, u]) => PL.safeUrl(u));
+      const list = [['Zillow', p.zillow], ['Homes.com', p.homes], ['Realtor.com', p.realtor]].filter(([, u]) => PL.safeUrl(u));
       if (!list.length) return '';
-      return `<section class="sec"><h2>Find me on</h2>${list.map(([n, u, s]) => `<a class="portal" href="${e(PL.safeUrl(u))}" target="_blank" rel="noopener"><div><b>${e(n)}</b><span>${e(s)}</span></div>${ICON.out}</a>`).join('')}</section>`;
+      return `<section class="sec"><h2>Find me on</h2>${list.map(([n, u]) => `<a class="portal" href="${e(PL.safeUrl(u))}" target="_blank" rel="noopener"><div><b>${e(n)}</b><span>Agent profile</span></div>${ICON.out}</a>`).join('')}</section>`;
     },
     homes() {
+      if (!S.homes.length) return LIVE ? '' : '<section class="sec"><h2>My homes</h2><p class="muted">No homes yet.</p></section>';
       const m = S.map;
       return `<section class="sec" id="homesSec">
         <div class="sec-head"><h2>My homes</h2><span class="muted" style="font-size:12px" id="homeCount"></span></div>
@@ -77,36 +155,51 @@
     },
     about() {
       if (!S.agent.bio) return '';
-      return `<section class="sec about"><h2>About me</h2><div class="card" style="padding:16px"><p>${e(S.agent.bio)}</p></div></section>`;
+      return `<section class="sec about"><h2>About me</h2><div class="card" style="padding:16px"><p style="white-space:pre-line">${e(S.agent.bio)}</p></div></section>`;
     },
     openhouse() {
+      if (LIVE && !S.agent.email) return '';
       return `<section class="sec"><div class="oh">
         <h3 style="font-size:17px;font-weight:600">At one of my open houses?</h3>
-        <p>Sign in to get the disclosure packet and new listings like this one.</p>
-        <form id="ohForm"><label class="sr-only" for="ohName">Name</label><input id="ohName" required placeholder="Your name"><label class="sr-only" for="ohContact">Email or phone</label><input id="ohContact" required placeholder="Email or phone"><button class="btn btn-primary" type="submit">Sign in</button></form>
+        <p>${LIVE ? `Sign in and your info goes straight to ${e(first(S.agent.name))} by email.` : 'Sign in to get the disclosure packet and new listings like this one.'}</p>
+        <form id="ohForm"><label class="sr-only" for="ohName">Name</label><input id="ohName" required placeholder="Your name" autocomplete="name"><label class="sr-only" for="ohContact">Email or phone</label><input id="ohContact" required placeholder="Email or phone"><label class="sr-only" for="ohAddr">Which open house?</label><input id="ohAddr" placeholder="Which home? (optional)"><button class="btn btn-primary" type="submit">Sign in</button></form>
       </div></section>`;
     }
   };
 
   function render() {
+    if (!S) return;
     isDesk = mq.matches;
     document.body.classList.toggle('desk', isDesk);
     const a = S.agent;
+    document.title = (a.name || 'Agent') + (a.brokerage ? ' · ' + a.brokerage : '');
+    if (MODE === 'live' && S.status === 'disabled') {
+      document.getElementById('app').innerHTML = `<div class="sec" style="padding:80px 24px;text-align:center"><h1 style="font-size:26px">This page isn't available</h1><p class="muted">It may have been turned off by the site admin.</p></div>`;
+      return;
+    }
     const on = S.sections.filter((x) => x.on && sections[x.id]);
     const contactOn = on.some((x) => x.id === 'contact');
+    const photo = PL.media(a.photo);
+    const g = S.reviews.google;
+    const liveG = google.state === 'ok' && google.data;
+    const gr = liveG ? google.data.rating : g.rating, gc = liveG ? google.data.count : g.count;
+    const stats = [
+      a.homesSold !== '' && a.homesSold != null ? `<div class="stat"><b>${e(a.homesSold)}</b><span>homes sold</span></div>` : '',
+      gr && g.mode !== 'off' ? `<div class="stat"><b>${e(Number(gr).toFixed(1))}<span style="color:var(--amber)">★</span></b><span>${gc ? e(gc) + ' reviews' : 'Google rating'}</span></div>` : '',
+      a.years !== '' && a.years != null ? `<div class="stat"><b>${e(a.years)} yrs</b><span>in real estate</span></div>` : ''
+    ].filter(Boolean);
     const hero = `
       <header class="hero"><div class="hero-in">
-        <div class="hero-top"><span class="brand">${ICON.house}Porchlight</span><span class="pill" style="background:rgba(255,255,255,.12)">Demo · sample data</span></div>
-        <div class="hero-id"><div class="avatar" aria-hidden="true">${e(PL.initials(a.name))}</div>
-          <div><h1>${e(a.name)}</h1><span class="sub">${e(a.title)}</span><span class="sub">${e(a.brokerage)} · ${e(a.area)}</span></div></div>
-        <div class="stats">
-          <div class="stat"><b>${e(a.homesSold)}</b><span>homes sold</span></div>
-          <div class="stat"><b>${S.reviews.google.connected ? e(S.reviews.google.rating) + '<span style="color:var(--amber)">★</span>' : '—'}</b><span>${S.reviews.google.connected ? e(S.reviews.google.count) + ' reviews' : 'reviews'}</span></div>
-          <div class="stat"><b>${e(a.years)} yrs</b><span>in Connecticut</span></div>
-        </div>
+        <div class="hero-top"><span class="brand">${ICON.house}Porchlight</span>${LIVE ? '' : '<span class="pill" style="background:rgba(255,255,255,.12)">Demo · sample data</span>'}</div>
+        <div class="hero-id"><div class="avatar"${photo ? ' style="background:#fff"' : ''} aria-hidden="true">${photo ? `<img src="${e(photo)}" alt="">` : e(PL.initials(a.name))}</div>
+          <div><h1>${e(a.name)}</h1>${a.title ? `<span class="sub">${e(a.title)}</span>` : ''}<span class="sub">${e([a.brokerage, a.area].filter(Boolean).join(' · '))}</span></div></div>
+        ${stats.length ? `<div class="stats" style="grid-template-columns:repeat(${stats.length},minmax(0,1fr))">${stats.join('')}</div>` : ''}
         ${isDesk && contactOn ? `<div class="hero-actions">${contactButtons()}</div>` : ''}
       </div></header>`;
-    const foot = `<footer class="foot"><b>${e(a.brokerage)}</b><span>[BROKERAGE ADDRESS] · [BROKER PHONE]</span><span>${e(a.name)}, CT License ${e(a.license)}</span><span>Sold homes matched to CT OPM real estate sales records where available. Reviews shown word for word.</span></footer>`;
+    const footBits = LIVE
+      ? [a.brokerage && `<b>${e(a.brokerage)}</b>`, (a.brokerAddress || a.brokerPhone) && `<span>${e([a.brokerAddress, a.brokerPhone].filter(Boolean).join(' · '))}</span>`, `<span>${e(a.name)}${a.license ? ', CT License ' + e(a.license) : ''}</span>`, S.homes.some((h) => h.verified) && '<span>Sales marked "Verified" match State of Connecticut OPM real estate sales records.</span>']
+      : [`<b>${e(a.brokerage)}</b>`, '<span>[BROKERAGE ADDRESS] · [BROKER PHONE]</span>', `<span>${e(a.name)}, CT License ${e(a.license)}</span>`, '<span>Sold homes matched to CT OPM real estate sales records where available.</span>'];
+    const foot = `<footer class="foot">${footBits.filter(Boolean).join('')}<span style="margin-top:6px">Made with Porchlight</span></footer>`;
     let bodyHtml;
     if (isDesk) {
       const main = on.filter((x) => MAIN.includes(x.id)).map((x) => sections[x.id]()).join('');
@@ -116,7 +209,7 @@
       bodyHtml = on.map((x) => sections[x.id]()).join('');
     }
     document.getElementById('app').innerHTML = hero + bodyHtml + foot;
-    if (map) { map.remove(); map = null; }
+    if (map) { try { map.stop(); map.off(); map.remove(); } catch (err) { /* ignore */ } map = null; }
     wire();
   }
 
@@ -126,18 +219,21 @@
   }
 
   function renderHomes() {
-    const list = filtered();
     const cnt = document.getElementById('homeCount');
     if (!cnt) return;
+    const list = filtered();
     cnt.textContent = list.length + (list.length === 1 ? ' home' : ' homes');
     document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.f === ui.filter)));
-    let sel = list.find((h) => h.id === ui.sel) || list[0];
+    const sel = list.find((h) => h.id === ui.sel) || list[0];
+    if (!sel || sel.id !== ui.sel) ui.photo = 0;
     ui.sel = sel ? sel.id : null;
     const price = (h) => (h.status === 'sold' && !S.map.showSold) ? 'Sold' : PL.money(h.price);
+    const photos = sel ? (sel.photos || []).map(PL.media).filter(Boolean) : [];
+    const pi = photos.length ? ui.photo % photos.length : 0;
     document.getElementById('selCard').innerHTML = sel ? `<div class="sel-card">
-      <div class="thumb">${sel.photo ? `<img src="${e(sel.photo)}" alt="">` : ICON.home}</div>
+      ${photos.length ? `<button class="thumb" id="thumbBtn" aria-label="Next photo" style="border:none;padding:0;position:relative"><img src="${e(photos[pi])}" alt="Photo of ${e(sel.address)}">${photos.length > 1 ? `<span class="photo-count">${pi + 1}/${photos.length}</span>` : ''}</button>` : `<div class="thumb">${ICON.home}</div>`}
       <div class="meta">
-        <span class="st" style="color:${sel.status === 'soon' ? 'var(--amber-dark)' : PL.statusColor[sel.status]}">${PL.statusLabel[sel.status]}${sel.date ? ' · ' + e(new Date(sel.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })) : ''}</span>
+        <span class="st" style="color:${sel.status === 'soon' ? 'var(--amber-dark)' : PL.statusColor[sel.status]}">${PL.statusLabel[sel.status] || ''}${sel.date ? ' · ' + e(new Date(sel.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })) : ''}</span>
         <span class="price">${e(price(sel))}</span>
         <b style="font-size:13px">${e(sel.address)}, ${e(sel.town)}</b>
         <span class="muted" style="font-size:12px">${[sel.beds && sel.beds + ' bd', sel.baths && sel.baths + ' ba', sel.sqft && Number(sel.sqft).toLocaleString() + ' sq ft'].filter(Boolean).join(' · ')}</span>
@@ -145,42 +241,45 @@
         ${sel.note ? `<span style="font-size:12px;font-weight:600;color:var(--amber-dark)">${e(sel.note)}</span>` : ''}
         ${PL.safeUrl(sel.link) ? `<a href="${e(PL.safeUrl(sel.link))}" target="_blank" rel="noopener" style="font-size:12px;font-weight:600">View listing</a>` : ''}
       </div></div>` : '<p class="muted" style="margin:0;font-size:14px">No homes match that search.</p>';
-    document.getElementById('homeList').innerHTML = list.map((h) => `<button class="row" data-id="${e(h.id)}"><span class="dot" style="background:${PL.statusColor[h.status]}"></span><span class="grow"><b>${e(h.address)}, ${e(h.town)}</b><small>${PL.statusLabel[h.status]}${h.beds ? ' · ' + e(h.beds) + ' bd' : ''}${h.baths ? ' · ' + e(h.baths) + ' ba' : ''}</small></span><span class="pr">${e(h.status === 'sold' && !S.map.showSold ? '' : PL.short(h.price))}</span></button>`).join('');
-    document.querySelectorAll('.row').forEach((r) => r.addEventListener('click', () => { ui.sel = r.dataset.id; renderHomes(); }));
+    const tb = document.getElementById('thumbBtn');
+    if (tb) tb.addEventListener('click', () => { ui.photo = pi + 1; renderHomes(); });
+    document.getElementById('homeList').innerHTML = list.map((h) => `<button class="row" data-id="${e(h.id)}"><span class="dot" style="background:${PL.statusColor[h.status]}"></span><span class="grow"><b>${e(h.address)}, ${e(h.town)}</b><small>${PL.statusLabel[h.status] || ''}${h.beds ? ' · ' + e(h.beds) + ' bd' : ''}${h.baths ? ' · ' + e(h.baths) + ' ba' : ''}</small></span><span class="pr">${e(h.status === 'sold' && !S.map.showSold ? '' : PL.short(h.price))}</span></button>`).join('');
+    document.querySelectorAll('.row').forEach((r) => r.addEventListener('click', () => { ui.sel = r.dataset.id; ui.photo = 0; renderHomes(); }));
     drawMarkers(list, sel);
   }
 
   function drawMarkers(list, sel) {
     const el = document.getElementById('map');
     if (!el || typeof L === 'undefined') return;
+    let fit = false;
     if (!map) {
-      map = L.map(el, { scrollWheelZoom: false, attributionControl: true }).setView([41.29, -72.69], 11);
+      map = L.map(el, { scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView([41.29, -72.69], 11);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
       markerLayer = L.layerGroup().addTo(map);
-      map._plFit = true;
+      fit = true;
     }
     markerLayer.clearLayers();
     const pts = [];
     list.forEach((h) => {
       if (typeof h.lat !== 'number' || typeof h.lng !== 'number') return;
       const label = h.status === 'soon' ? 'Soon' : (h.status === 'sold' && !S.map.showSold ? 'Sold' : PL.short(h.price));
-      const icon = L.divIcon({ className: '', html: `<span class="pin${sel && sel.id === h.id ? ' sel' : ''}" style="background:${PL.statusColor[h.status]};color:${PL.statusText[h.status]}">${e(label)}</span>`, iconSize: [0, 0] });
-      const m = L.marker([h.lat, h.lng], { icon, title: h.address + ', ' + h.town, keyboard: true, zIndexOffset: sel && sel.id === h.id ? 1000 : 0 });
-      m.on('click', () => { ui.sel = h.id; renderHomes(); });
+      const isSel = sel && sel.id === h.id;
+      const icon = L.divIcon({ className: '', html: `<span class="pin${isSel ? ' sel' : ''}" style="background:${PL.statusColor[h.status]};color:${PL.statusText[h.status]}">${e(label)}</span>`, iconSize: [0, 0] });
+      const m = L.marker([h.lat, h.lng], { icon, title: h.address + ', ' + h.town, keyboard: true, zIndexOffset: isSel ? 1000 : 0 });
+      m.on('click', () => { ui.sel = h.id; ui.photo = 0; renderHomes(); });
       markerLayer.addLayer(m);
       pts.push([h.lat, h.lng]);
     });
-    if (map._plFit && pts.length) {
-      map.fitBounds(pts, { padding: [36, 36], maxZoom: 14 });
-    }
+    if ((fit || ui.refit) && pts.length) { map.fitBounds(pts, { padding: [36, 36], maxZoom: 14 }); ui.refit = false; }
   }
 
   function vcard() {
     const a = S.agent;
-    const v = ['BEGIN:VCARD', 'VERSION:3.0', 'FN:' + a.name, 'N:' + a.name.split(' ').slice(-1)[0] + ';' + a.name.split(' ').slice(0, -1).join(' ') + ';;;', 'ORG:' + a.brokerage, 'TITLE:' + a.title, 'TEL;TYPE=CELL:' + a.phone, 'EMAIL:' + a.email, 'URL:' + location.href.split('#')[0], 'END:VCARD'].join('\r\n');
+    const parts = String(a.name || '').split(' ');
+    const v = ['BEGIN:VCARD', 'VERSION:3.0', 'FN:' + a.name, 'N:' + parts.slice(-1)[0] + ';' + parts.slice(0, -1).join(' ') + ';;;', a.brokerage && 'ORG:' + a.brokerage, a.title && 'TITLE:' + a.title, a.phone && 'TEL;TYPE=CELL:' + a.phone, a.email && 'EMAIL:' + a.email, 'URL:' + location.href.split(/[?#]/)[0], 'END:VCARD'].filter(Boolean).join('\r\n');
     const url = URL.createObjectURL(new Blob([v], { type: 'text/vcard' }));
     const link = document.createElement('a');
-    link.href = url; link.download = a.name.replace(/\s+/g, '-') + '.vcf';
+    link.href = url; link.download = (a.name || 'contact').replace(/\s+/g, '-') + '.vcf';
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
@@ -188,7 +287,7 @@
   function toast(msg) {
     document.querySelectorAll('.toast').forEach((x) => x.remove());
     const t = document.createElement('div');
-    t.className = 'toast'; t.textContent = msg;
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 2600);
   }
@@ -197,23 +296,64 @@
     const sb = document.getElementById('saveBtn');
     if (sb) sb.addEventListener('click', () => { vcard(); sb.textContent = 'Saved to contacts'; sb.classList.add('done'); });
     const q = document.getElementById('q');
-    if (q) { q.value = ui.q; q.addEventListener('input', () => { ui.q = q.value; renderHomes(); }); }
-    document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { ui.filter = c.dataset.f; renderHomes(); }));
+    if (q) { q.value = ui.q; q.addEventListener('input', () => { ui.q = q.value; ui.refit = true; renderHomes(); }); }
+    document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { ui.filter = c.dataset.f; ui.refit = true; renderHomes(); }));
     const f = document.getElementById('ohForm');
     if (f) f.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const s = PL.load();
-      s.leads = s.leads || [];
-      s.leads.unshift({ name: document.getElementById('ohName').value, contact: document.getElementById('ohContact').value, at: new Date().toISOString() });
-      PL.save(s); S = s;
+      const name = document.getElementById('ohName').value.trim();
+      const contact = document.getElementById('ohContact').value.trim();
+      const addr = document.getElementById('ohAddr').value.trim();
+      if (LIVE) {
+        const subject = 'Open house sign-in: ' + name;
+        const bodyTxt = `Name: ${name}\nContact: ${contact}${addr ? '\nOpen house: ' + addr : ''}\n\nSent from your Porchlight page.`;
+        location.href = 'mailto:' + encodeURIComponent(S.agent.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(bodyTxt);
+        toast('Opening your email app to send this to ' + first(S.agent.name));
+      } else {
+        const s = PL.load();
+        s.leads.unshift({ name, contact, home: addr, at: new Date().toISOString() });
+        PL.save(s); S = s;
+        toast("Thanks! You're signed in.");
+      }
       f.reset();
-      toast("Thanks! You're signed in.");
     });
     renderHomes();
   }
 
   mq.addEventListener('change', () => render());
-  window.addEventListener('storage', (ev) => { if (ev.key === PL_KEY) { S = PL.load(); render(); } });
-  window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data === 'pl-refresh') { S = PL.load(); render(); } });
-  render();
+
+  async function boot() {
+    if (MODE === 'demo') {
+      S = PL.load();
+      window.addEventListener('storage', (ev) => { if (ev.key === PL_KEY) { S = PL.load(); render(); } });
+      window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data === 'pl-refresh') { S = PL.load(); render(); } });
+      render();
+      return;
+    }
+    if (MODE === 'preview') {
+      window.addEventListener('message', (ev) => {
+        if (ev.origin !== location.origin || !ev.data || ev.data.type !== 'pl-state') return;
+        S = PL.normalize(ev.data.state);
+        PL.overrides = ev.data.overrides || {};
+        CFG = Object.assign(CFG, ev.data.config || {});
+        render();
+      });
+      if (window.parent !== window) window.parent.postMessage({ type: 'pl-ready' }, location.origin);
+      document.getElementById('app').innerHTML = '<p class="muted" style="padding:40px;text-align:center">Loading preview…</p>';
+      return;
+    }
+    const slug = String(window.PL_SLUG).replace(/[^a-z0-9-]/g, '');
+    try {
+      const [p, c] = await Promise.all([
+        fetch('data/agents/' + slug + '/profile.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('missing'); return r.json(); }),
+        fetch('data/config.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+      ]);
+      CFG = Object.assign(CFG, c);
+      S = PL.normalize(p);
+      render();
+    } catch (err) {
+      document.getElementById('app').innerHTML = `<div class="sec" style="padding:80px 24px;text-align:center"><h1 style="font-size:26px">Page not found</h1><p class="muted">This agent page doesn't exist yet, or it was just created. Try again in a minute.</p></div>`;
+    }
+  }
+  boot();
 })();

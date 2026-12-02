@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page editor · Porchlight demo</title>
+<title>Page editor · Porchlight</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -11,20 +11,27 @@
 <link rel="stylesheet" href="assets/editor.css">
 </head>
 <body>
-<div class="demo-bar">Demo · changes save in this browser only · <a href="profile.html" target="_blank" rel="noopener">Open client page</a></div>
+<div class="demo-bar" id="topBar">Demo · changes save in this browser only · <a href="profile.html" target="_blank" rel="noopener">Open client page</a></div>
 <div class="shell">
   <nav class="side" aria-label="Main">
     <a class="logo" href="index.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="14" r="2.2" fill="#F2B544"/></svg>Porchlight</a>
     <a href="#page" class="on">Page</a>
     <a href="#properties">Properties</a>
-    <a href="#leads">Open house sign-ins</a>
-    <div class="me"><span class="av" id="navAv">JE</span><span><b id="navName">Jordan Ellis</b><small>Pro plan · demo</small></span></div>
+    <a href="#leads" id="navLeads">Open house sign-ins</a>
+    <a href="admin/" id="navAdmin" hidden>All agents</a>
+    <div class="me"><span class="av" id="navAv">JE</span><span><b id="navName">Jordan Ellis</b><small id="navSub">Demo</small></span></div>
   </nav>
 
   <main class="main">
+    <div class="publish-bar" id="publishBar" hidden>
+      <span id="publishMsg">All changes published</span>
+      <button class="btn btn-primary btn-sm" id="publishBtn" disabled>Publish changes</button>
+    </div>
+
     <div class="head" id="page">
-      <div><h1>Your page</h1><p class="muted" id="pageMeta">porchlight.app/jordan</p></div>
+      <div><h1 id="pageTitle">Your page</h1><p class="muted" id="pageMeta"></p></div>
       <div class="head-actions">
+        <a class="btn" id="viewLive" href="profile.html" target="_blank" rel="noopener">View page</a>
         <button class="btn" id="resetBtn">Reset demo</button>
         <button class="btn btn-dark" id="addContentBtn">+ Add content</button>
       </div>
@@ -37,8 +44,8 @@
 
     <div class="list-head"><h2>Page sections</h2><span class="muted">Use the arrows to reorder</span></div>
     <div class="card block">
-      <span class="ico">ID</span>
-      <span class="grow"><b>Profile header</b><small>Name, title, brokerage, stats, bio</small></span>
+      <span class="ico" id="profIco">ID</span>
+      <span class="grow"><b>Profile header</b><small>Headshot, name, title, brokerage, stats, bio</small></span>
       <button class="btn btn-sm" data-edit="profile">Edit</button>
     </div>
     <div id="blocks" class="blocks"></div>
@@ -46,15 +53,16 @@
     <div class="list-head" id="properties"><h2>Properties</h2><button class="btn btn-sm" id="addProp2">+ Add</button></div>
     <div id="propList" class="blocks"></div>
 
-    <div class="list-head" id="leads"><h2>Open house sign-ins</h2><span class="muted" id="leadCount"></span></div>
-    <div id="leadList" class="blocks"></div>
+    <div id="leadsWrap">
+      <div class="list-head" id="leads"><h2>Open house sign-ins</h2><span class="muted" id="leadCount"></span></div>
+      <div id="leadList" class="blocks"></div>
+    </div>
   </main>
 
   <aside class="preview" aria-label="Live preview">
-    <span class="eyebrow">Live preview</span>
+    <span class="eyebrow">Preview</span>
     <div class="seg pv-seg" role="group" aria-label="Preview size"><button type="button" aria-pressed="true" id="pvPhone">Phone</button><button type="button" aria-pressed="false" id="pvDesk">Desktop</button></div>
-    <div class="phone"><iframe id="preview" src="profile.html" title="Client page preview"></iframe></div>
-    <a class="btn btn-sm" href="profile.html" target="_blank" rel="noopener">Open full page</a>
+    <div class="phone"><iframe id="preview" title="Client page preview"></iframe></div>
   </aside>
 </div>
 
@@ -66,13 +74,22 @@
 <dialog id="deskDlg" class="desk-dlg" aria-label="Desktop preview">
   <div class="browser-bar">
     <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-    <span class="url">porchlight.app/<span id="deskSlug">jordan</span></span>
+    <span class="url" id="deskUrl">porchlight</span>
     <button class="btn btn-sm" id="deskClose">Close preview</button>
   </div>
   <div class="desk-stage" id="deskStage"><iframe id="deskFrame" title="Client page desktop preview"></iframe></div>
 </dialog>
 
+<div class="gate" id="gate" hidden>
+  <div class="card gate-card">
+    <h1>Sign in to edit</h1>
+    <p class="muted" id="gateMsg">Editing a live agent page needs the admin GitHub key. Sign in on the admin page first.</p>
+    <a class="btn btn-dark" href="admin/">Go to admin</a>
+  </div>
+</div>
+
 <script src="assets/data.js"></script>
+<script src="assets/gh.js"></script>
 <script src="assets/editor.js"></script>
 </body>
 </html>
