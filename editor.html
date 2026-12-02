@@ -44,8 +44,9 @@
 
     <div class="list-head"><h2>Page sections</h2><span class="muted">Use the arrows to reorder</span></div>
     <div class="card block">
-      <span class="ico" id="profIco">ID</span>
-      <span class="grow"><b>Profile header</b><small>Headshot, name, title, brokerage, stats, bio</small></span>
+      <span class="ico prof-ico" id="profIco">ID</span>
+      <span class="grow"><b>Profile header</b><small id="profSub">Photo, name, title, brokerage, stats, bio</small></span>
+      <label class="btn btn-sm file-btn" id="quickPhotoLbl"><span id="quickPhotoTxt">Add photo</span><input type="file" id="quickPhoto" accept="image/*" aria-label="Upload profile photo"></label>
       <button class="btn btn-sm" data-edit="profile">Edit</button>
     </div>
     <div id="blocks" class="blocks"></div>

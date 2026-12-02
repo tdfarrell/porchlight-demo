@@ -74,7 +74,7 @@
     $('#setupNote').innerHTML = (!CFG.googleMapsKey || !CFG.adminEmail) ? `<div class="card setup"><b>Finish setup</b><p>${!CFG.adminEmail ? 'Add your email so invites tell agents where to reply. ' : ''}${!CFG.googleMapsKey ? 'Add a Google Maps API key to turn on live Google reviews. ' : ''}<a href="#" id="setupLink">Open settings</a></p></div>` : '';
     const sl = $('#setupLink'); if (sl) sl.addEventListener('click', (ev) => { ev.preventDefault(); openSettings(); });
     $('#rows').innerHTML = list.length ? list.map((a) => `<tr>
-      <td><div class="agent-cell"><span class="av" aria-hidden="true">${e(PL.initials(a.name))}</span><span><b>${e(a.name)}</b><small>${e(a.email || 'no email')}${a.brokerage ? ' · ' + e(a.brokerage) : ''}</small><small><a href="${e(pageUrl(a.slug))}" target="_blank" rel="noopener">/${e(a.slug)}/</a></small></span></div></td>
+      <td><div class="agent-cell"><span class="av" aria-hidden="true">${PL.media(a.photo) ? `<img src="${e(PL.media(a.photo))}" alt="">` : e(PL.initials(a.name))}</span><span><b>${e(a.name)}</b><small>${e(a.email || 'no email')}${a.brokerage ? ' · ' + e(a.brokerage) : ''}</small><small><a href="${e(pageUrl(a.slug))}" target="_blank" rel="noopener">/${e(a.slug)}/</a></small></span></div></td>
       <td><span class="status-pill status-${e(a.status)}" style="margin:0">${e(a.status)}</span>${a.invitedAt ? `<br><small class="muted">invited ${e(fmtDate(a.invitedAt))}</small>` : ''}</td>
       <td>${e(a.homes ?? 0)}</td>
       <td>${e(fmtDate(a.updated || a.created))}</td>
@@ -140,10 +140,21 @@
       <label class="field">Email<input id="nEmail" type="email" autocomplete="off" placeholder="agent@brokerage.com"></label>
       <label class="field">Brokerage<input id="nBrok" autocomplete="off" placeholder="e.g. Shoreline Realty Group"></label>
       <label class="field">Page address<input id="nSlug" autocomplete="off" placeholder="chris-morgan"></label>
+      <div class="field">Profile photo (optional)
+        <div class="headshot"><div class="av-lg" id="nPrev">?</div><label class="btn btn-sm file-btn">Choose photo<input type="file" id="nPhoto" accept="image/*"></label></div>
+      </div>
       <p id="nUrl" class="muted"></p>
       <p class="status-msg" id="nMsg" role="status"></p>
       <div class="actions"><button class="btn" type="button" id="nCancel">Cancel</button><button class="btn btn-dark" type="button" id="nSave">Create agent</button></div>`, () => {
       let touched = false;
+      let photoBlob = null;
+      $('#nPhoto').addEventListener('change', async (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (!f) return;
+        try { photoBlob = await shrink(f, 600, 0.85); $('#nPrev').innerHTML = `<img src="${e(URL.createObjectURL(photoBlob))}" alt="">`; }
+        catch (err) { $('#nMsg').textContent = "That photo couldn't be read. Try a JPG or PNG."; }
+      });
+      $('#nName').addEventListener('input', () => { if (!photoBlob) $('#nPrev').textContent = PL.initials($('#nName').value); });
       const upd = () => { $('#nUrl').textContent = 'Page: ' + pageUrl(PL.slugify($('#nSlug').value) || 'name'); };
       $('#nName').addEventListener('input', () => { if (!touched) $('#nSlug').value = PL.slugify($('#nName').value); upd(); });
       $('#nSlug').addEventListener('input', () => { touched = true; upd(); });
@@ -163,8 +174,11 @@
           if (idx.agents.some((a) => a.slug === slug)) { msg.textContent = 'That page address is taken.'; $('#nSave').disabled = false; return; }
           const profile = PL.blank({ slug, name, email, brokerage });
           const now = new Date().toISOString();
-          idx.agents.push({ slug, name, email, brokerage, status: 'invited', created: now, updated: now, homes: 0 });
+          const photoPath = photoBlob ? 'media/' + slug + '/headshot-' + Date.now().toString(36) + '.jpg' : '';
+          profile.agent.photo = photoPath;
+          idx.agents.push({ slug, name, email, brokerage, photo: photoPath, status: 'invited', created: now, updated: now, homes: 0 });
           await GH.commit([
+            ...(photoBlob ? [{ path: photoPath, blob: photoBlob }] : []),
             { path: 'data/agents/' + slug + '/profile.json', text: JSON.stringify(profile, null, 2) + '\n' },
             { path: slug + '/index.html', text: stubHtml(slug, name) },
             { path: 'data/agents.json', text: JSON.stringify(idx, null, 2) + '\n' }
@@ -183,6 +197,23 @@
       });
     });
     setTimeout(() => $('#nName').focus(), 30);
+  }
+
+  function shrink(file, max, quality) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error('bad image'))), 'image/jpeg', quality);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.src = url;
+    });
   }
 
   /* Poll the public page until GitHub Pages has published it. */

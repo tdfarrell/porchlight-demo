@@ -34,3 +34,6 @@ table.agents { width: 100%; border-collapse: collapse; font-size: 14px; min-widt
 .setup { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; background: #FDF5E4; border-color: #EBC77E; }
 .setup b { font-size: 14px; }
 .setup p { margin: 0; font-size: 13px; color: #5C3D0B; line-height: 1.5; }
+
+.agent-cell .av { overflow: hidden; }
+.agent-cell .av img { width: 100%; height: 100%; object-fit: cover; display: block; }

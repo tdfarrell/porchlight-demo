@@ -91,7 +91,7 @@
       toDelete.forEach((p) => { if (!used.has(p) && !pending[p]) files.push({ path: p, delete: true }); });
       const index = (await GH.readJSON('data/agents.json')) || { agents: [] };
       const row = index.agents.find((x) => x.slug === SLUG);
-      if (row) { Object.assign(row, { name: S.agent.name, email: S.agent.email, brokerage: S.agent.brokerage, homes: S.homes.length, updated: S.updated }); files.push({ path: 'data/agents.json', text: JSON.stringify(index, null, 2) + '\n' }); }
+      if (row) { Object.assign(row, { name: S.agent.name, email: S.agent.email, brokerage: S.agent.brokerage, photo: S.agent.photo || '', homes: S.homes.length, updated: S.updated }); files.push({ path: 'data/agents.json', text: JSON.stringify(index, null, 2) + '\n' }); }
       await GH.commit(files, 'Update ' + (S.agent.name || SLUG) + ' page');
       Object.keys(pending).forEach((k) => delete pending[k]);
       toDelete.clear();
@@ -152,6 +152,9 @@
     const photo = mediaSrc(a.photo);
     $('#navAv').innerHTML = photo ? `<img src="${e(photo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : e(PL.initials(a.name));
     $('#navSub').textContent = LIVE ? 'Live page' : 'Demo';
+    $('#profIco').innerHTML = photo ? `<img src="${e(photo)}" alt="">` : e(PL.initials(a.name));
+    $('#quickPhotoTxt').textContent = photo ? 'Change photo' : 'Add photo';
+    $('#profSub').textContent = photo ? 'Photo, name, title, brokerage, stats, bio' : 'No photo yet: initials show instead';
     $('#pageTitle').innerHTML = LIVE ? `${e(a.name || SLUG)}<span class="status-pill status-${e(S.status)}">${e(S.status)}</span>` : 'Your page';
     $('#pageMeta').textContent = LIVE ? `${SLUG}/ · ${S.homes.length} ${S.homes.length === 1 ? 'home' : 'homes'} · ${a.brokerage || 'no brokerage yet'}` : `porchlight.app/jordan · ${S.homes.length} homes · ${(S.leads || []).length} open house sign-ins`;
 
@@ -198,6 +201,18 @@
       S.homes = S.homes.filter((x) => x !== h);
       changed('Property removed');
     }
+  });
+  $('#quickPhoto').addEventListener('change', async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!f || !S) return;
+    try {
+      const blob = await shrink(f, 600, 0.85);
+      const p = await addUpload(blob, `media/${SLUG}/headshot-${stamp()}.jpg`);
+      dropMedia(S.agent.photo);
+      S.agent.photo = p;
+      changed(LIVE ? 'Photo added. Publish to put it live.' : 'Photo added');
+    } catch (err) { toast("That photo couldn't be read. Try a JPG or PNG."); }
   });
   $('#addContentBtn').addEventListener('click', () => open('types'));
   $('#quickAdd').addEventListener('click', () => open('property'));
@@ -565,7 +580,7 @@
         const f = (id, label, val, type = 'text', ph = '') => `<label class="field">${label}<input id="a_${id}" type="${type}" value="${e(val)}" placeholder="${e(ph)}"></label>`;
         const ph = mediaSrc(a.photo);
         return `<div class="headshot"><div class="av-lg" id="hsPrev">${ph ? `<img src="${e(ph)}" alt="">` : e(PL.initials(a.name))}</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn btn-sm file-btn">Upload headshot<input type="file" id="hsFile" accept="image/*"></label><button class="btn btn-sm" id="hsRm" type="button">Remove</button></div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn btn-sm file-btn">Upload profile photo<input type="file" id="hsFile" accept="image/*"></label><button class="btn btn-sm" id="hsRm" type="button">Remove</button></div></div>
           <div class="grid2">${f('name', 'Name', a.name)}${f('title', 'Title', a.title)}${f('brokerage', 'Brokerage', a.brokerage)}${f('area', 'Area served', a.area, 'text', 'e.g. Shoreline CT')}${f('phone', 'Mobile phone', a.phone, 'tel')}${f('email', 'Email', a.email, 'email')}${f('license', 'CT license #', a.license, 'text', 'RES.0000000')}${f('homesSold', 'Homes sold', a.homesSold, 'text', 'optional')}${f('years', 'Years in real estate', a.years, 'text', 'optional')}${f('brokerPhone', 'Brokerage phone', a.brokerPhone, 'tel')}</div>
           ${f('brokerAddress', 'Brokerage address', a.brokerAddress)}
           <p>Connecticut's advertising rules call for the brokerage name and contact details on agent advertising. They show in the page footer.</p>
