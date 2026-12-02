@@ -18,7 +18,8 @@
     <a href="#page" class="on">Page</a>
     <a href="#properties">Properties</a>
     <a href="#leads" id="navLeads">Open house sign-ins</a>
-    <a href="admin/" id="navAdmin" hidden>All agents</a>
+    <a href="admin/" id="navAdmin" hidden>All agents (admin)</a>
+    <a href="login.html" id="navSignOut" hidden>Sign out</a>
     <div class="me"><span class="av" id="navAv">JE</span><span><b id="navName">Jordan Ellis</b><small id="navSub">Demo</small></span></div>
   </nav>
 
@@ -83,14 +84,16 @@
 
 <div class="gate" id="gate" hidden>
   <div class="card gate-card">
-    <h1>Sign in to edit</h1>
-    <p class="muted" id="gateMsg">Editing a live agent page needs the admin GitHub key. Sign in on the admin page first.</p>
-    <a class="btn btn-dark" href="admin/">Go to admin</a>
+    <h1>Can't open this page</h1>
+    <p class="muted" id="gateMsg"></p>
+    <a class="btn btn-dark" href="login.html?signout=1">Sign in with a different account</a>
   </div>
 </div>
 
+<script src="assets/config.js"></script>
+<script src="assets/vendor/supabase.js"></script>
 <script src="assets/data.js"></script>
-<script src="assets/gh.js"></script>
+<script src="assets/db.js"></script>
 <script src="assets/editor.js"></script>
 </body>
 </html>

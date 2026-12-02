@@ -1,6 +1,6 @@
 /* Porchlight editor.
    Demo mode (editor.html): saves to this browser.
-   Live mode (editor.html?a=<slug>): loads/saves the agent's files in the GitHub repo; uploads go to media/<slug>/. */
+   Live mode (editor.html?a=<slug>): signed-in agent or admin edits the page in Supabase; uploads go to storage media/<slug>/. */
 (function () {
   const e = PL.esc;
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -8,7 +8,7 @@
   const params = new URLSearchParams(location.search);
   const SLUG = (params.get('a') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
   const LIVE = !!SLUG;
-  const VIDEO_WARN = 25 * 1024 * 1024, VIDEO_MAX = 90 * 1024 * 1024;
+  const VIDEO_WARN = 25 * 1024 * 1024, VIDEO_MAX = 50 * 1024 * 1024;
 
   let S = null;                 // working state
   let CFG = { googleMapsKey: '', adminEmail: '' };
@@ -16,6 +16,8 @@
   const blobUrls = {};          // path -> object URL for previews
   const toDelete = new Set();   // repo paths to remove on publish
   let dirty = false, busy = false;
+  let IS_ADMIN = false;
+  let LEADS = [];
 
   const dlg = $('#dlg'), body = $('#dlgBody');
   const preview = $('#preview'), deskFrame = $('#deskFrame');
@@ -28,27 +30,34 @@
       renderAll();
       return;
     }
-    $('#topBar').innerHTML = `Live agent page · <a href="${e(SLUG)}/" target="_blank" rel="noopener">${e(location.host + location.pathname.replace(/editor\.html$/, '') + SLUG + '/')}</a>`;
+    const pageHref = SLUG + '/';
+    $('#topBar').innerHTML = `Live agent page · <a href="${e(pageHref)}" target="_blank" rel="noopener">${e(location.host + location.pathname.replace(/editor\.html$/, '') + pageHref)}</a>`;
     $('#resetBtn').hidden = true;
-    $('#navAdmin').hidden = false;
     $('#publishBar').hidden = false;
-    $('#viewLive').href = SLUG + '/';
-    $('#leadsWrap').hidden = true;
-    $('#navLeads').hidden = true;
-    if (!GH.signedIn()) { $('#gate').hidden = false; return; }
+    $('#viewLive').href = pageHref;
+    if (!DB.ready) { gate('The site\'s backend isn\'t connected yet.'); return; }
+    let user;
+    try { user = await DB.user(); } catch (err) { user = null; }
+    if (!user) { location.replace('login.html?next=' + encodeURIComponent('editor.html?a=' + SLUG)); return; }
+    $('#navSignOut').hidden = false;
     try {
-      const [p, c] = await Promise.all([GH.readJSON('data/agents/' + SLUG + '/profile.json'), GH.readJSON('data/config.json')]);
-      if (!p) { $('#gateMsg').textContent = "There's no agent called “" + SLUG + "”. Create it from the admin page."; $('#gate').hidden = false; return; }
-      S = PL.normalize(p);
-      CFG = Object.assign(CFG, c || {});
-    } catch (err) {
-      $('#gateMsg').textContent = "Couldn't load this agent: " + err.message + '. Check your GitHub key on the admin page.';
-      $('#gate').hidden = false; return;
-    }
+      const [row, admin, cfg] = await Promise.all([DB.getAgent(SLUG), DB.isAdmin(), DB.settings().catch(() => ({}))]);
+      IS_ADMIN = admin;
+      if (!row) { gate(admin ? 'There\'s no agent at “' + SLUG + '”. Create it from the admin page.' : 'This page doesn\'t exist, or you don\'t have access to it.'); return; }
+      if (row.owner_id !== user.id && !admin) { gate('Your login (' + user.email + ') doesn\'t have access to this page. Use the invite link you were sent, or sign in with a different account.'); return; }
+      S = PL.normalize(Object.assign({}, row.profile || {}, { slug: SLUG, status: row.status }));
+      if (!S.agent.name) S.agent.name = row.name;
+      if (!S.agent.email && row.email) S.agent.email = row.email;
+      if (!S.agent.brokerage && row.brokerage) S.agent.brokerage = row.brokerage;
+      CFG = Object.assign(CFG, cfg || {});
+    } catch (err) { gate("Couldn't load this page: " + err.message); return; }
+    $('#navAdmin').hidden = !IS_ADMIN;
     preview.src = 'profile.html?preview=1';
     renderAll();
     setPublish();
+    loadLeads();
   }
+  function gate(msg) { $('#gateMsg').textContent = msg; $('#gate').hidden = false; }
 
   window.addEventListener('message', (ev) => {
     if (ev.origin !== location.origin || !ev.data || ev.data.type !== 'pl-ready') return;
@@ -84,22 +93,25 @@
     if (!LIVE || busy || !dirty) return;
     busy = true; setPublish();
     try {
-      S.updated = new Date().toISOString();
       const used = usedMedia();
-      const files = [{ path: 'data/agents/' + SLUG + '/profile.json', text: JSON.stringify(S, null, 2) + '\n' }];
-      Object.keys(pending).forEach((p) => { if (used.has(p)) files.push({ path: p, blob: pending[p] }); });
-      toDelete.forEach((p) => { if (!used.has(p) && !pending[p]) files.push({ path: p, delete: true }); });
-      const index = (await GH.readJSON('data/agents.json')) || { agents: [] };
-      const row = index.agents.find((x) => x.slug === SLUG);
-      if (row) { Object.assign(row, { name: S.agent.name, email: S.agent.email, brokerage: S.agent.brokerage, photo: S.agent.photo || '', homes: S.homes.length, updated: S.updated }); files.push({ path: 'data/agents.json', text: JSON.stringify(index, null, 2) + '\n' }); }
-      await GH.commit(files, 'Update ' + (S.agent.name || SLUG) + ' page');
+      const ups = Object.keys(pending).filter((u) => used.has(u));
+      for (let i = 0; i < ups.length; i++) {
+        setPublish('Uploading ' + (i + 1) + ' of ' + ups.length + '…');
+        await DB.upload(pending[ups[i]].path, pending[ups[i]].blob);
+      }
+      setPublish('Saving…');
+      S.updated = new Date().toISOString();
+      const a = S.agent;
+      await DB.updateAgent(SLUG, { profile: S, name: a.name || SLUG, email: a.email || null, brokerage: a.brokerage || null, photo: a.photo || null });
+      const gone = Array.from(toDelete).filter((u) => !used.has(u)).map((u) => DB.pathFromUrl(u)).filter(Boolean);
+      if (gone.length) await DB.removeFiles(gone).catch(() => {});
       Object.keys(pending).forEach((k) => delete pending[k]);
       toDelete.clear();
       dirty = false; busy = false;
-      setPublish('Published · the live page updates in about a minute');
+      setPublish('Published · your page is live');
       toast('Published');
     } catch (err) {
-      busy = false; setPublish('Publish failed: ' + err.message);
+      busy = false; dirty = true; setPublish('Publish failed: ' + err.message);
     }
   }
   function usedMedia() {
@@ -114,16 +126,18 @@
   /* Store an upload. Live: queue for the repo. Demo: inline data URL (images only). */
   async function addUpload(blob, path) {
     if (LIVE) {
-      pending[path] = blob;
-      blobUrls[path] = URL.createObjectURL(blob);
-      return path;
+      const storagePath = path.replace(/^media\//, '');
+      const url = DB.publicUrl(storagePath);
+      pending[url] = { path: storagePath, blob };
+      blobUrls[url] = URL.createObjectURL(blob);
+      return url;
     }
     return await blobToDataUrl(blob);
   }
-  function dropMedia(path) {
-    if (!path) return;
-    if (pending[path]) { delete pending[path]; URL.revokeObjectURL(blobUrls[path]); delete blobUrls[path]; return; }
-    if (/^media\//.test(path)) toDelete.add(path);
+  function dropMedia(url) {
+    if (!url) return;
+    if (pending[url]) { delete pending[url]; URL.revokeObjectURL(blobUrls[url]); delete blobUrls[url]; return; }
+    if (LIVE && DB.pathFromUrl(url)) toDelete.add(url);
   }
   function mediaSrc(p) { return blobUrls[p] || PL.media(p); }
 
@@ -143,7 +157,7 @@
     portals: { ico: 'Z', isNew: true, sub: () => ['zillow', 'homes', 'realtor'].filter((k) => PL.safeUrl(S.portals[k])).length + ' of 3 profiles linked', edit: 'portals' },
     homes: { ico: 'Map', isNew: true, sub: () => `${S.homes.length} ${S.homes.length === 1 ? 'home' : 'homes'} · ${S.map.showSearch ? 'search on' : 'search off'} · ${S.map.showMap ? 'map on' : 'list only'}`, edit: 'map' },
     about: { ico: 'Me', sub: () => (S.agent.bio || 'No bio yet').slice(0, 70), edit: 'profile' },
-    openhouse: { ico: 'In', sub: () => LIVE ? (S.agent.email ? 'Sign-ins are emailed to ' + S.agent.email : 'Add an email to turn this on') : `${(S.leads || []).length} sign-ins`, edit: 'leads' }
+    openhouse: { ico: 'In', sub: () => LIVE ? `${LEADS.length} sign-ins` : `${(S.leads || []).length} sign-ins`, edit: 'leads' }
   };
 
   function renderAll() {
@@ -179,7 +193,10 @@
     </div>`;
     }).join('') : '<div class="card empty">No properties yet. Add one to put it on the map.</div>';
 
-    if (!LIVE) {
+    if (LIVE) {
+      $('#leadCount').textContent = LEADS.length ? LEADS.length + ' total' : '';
+      $('#leadList').innerHTML = LEADS.length ? LEADS.slice(0, 50).map((l) => `<div class="card block"><span class="ico">In</span><span class="grow"><b>${e(l.name)}</b><small>${e(l.contact)}${l.home ? ' · ' + e(l.home) : ''} · ${e(new Date(l.created_at).toLocaleString())}</small></span><button class="btn btn-sm" data-dellead="${e(l.id)}" aria-label="Delete sign-in from ${e(l.name)}">Delete</button></div>`).join('') : '<div class="card empty">No sign-ins yet. They appear here when visitors use the open house form on your page.</div>';
+    } else {
       const leads = S.leads || [];
       $('#leadCount').textContent = leads.length ? leads.length + ' total' : '';
       $('#leadList').innerHTML = leads.length ? leads.slice(0, 20).map((l) => `<div class="card block"><span class="ico">In</span><span class="grow"><b>${e(l.name)}</b><small>${e(l.contact)}${l.home ? ' · ' + e(l.home) : ''} · ${e(new Date(l.at).toLocaleString())}</small></span></div>`).join('') : '<div class="card empty">No sign-ins yet. Try the open house form on the client page.</div>';
@@ -213,6 +230,21 @@
       S.agent.photo = p;
       changed(LIVE ? 'Photo added. Publish to put it live.' : 'Photo added');
     } catch (err) { toast("That photo couldn't be read. Try a JPG or PNG."); }
+  });
+  async function loadLeads() {
+    try { LEADS = await DB.leads(SLUG); renderAll(); } catch (err) { /* leave empty */ }
+  }
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-dellead]');
+    if (!b || !confirm('Delete this sign-in?')) return;
+    try { await DB.deleteLead(+b.dataset.dellead); LEADS = LEADS.filter((l) => String(l.id) !== b.dataset.dellead); renderAll(); toast('Sign-in deleted'); }
+    catch (err) { toast("Couldn't delete: " + err.message); }
+  });
+  $('#navSignOut').addEventListener('click', async (ev) => {
+    ev.preventDefault();
+    if (dirty && !confirm('You have unpublished changes. Sign out anyway?')) return;
+    dirty = false;
+    await DB.signOut(); location.href = 'login.html';
   });
   $('#addContentBtn').addEventListener('click', () => open('types'));
   $('#quickAdd').addEventListener('click', () => open('property'));
@@ -272,7 +304,7 @@
         ['portals', 'Z', 'Portal profiles', 'Zillow, Homes.com and Realtor.com links', true],
         ['map', 'Map', 'Property map', 'Searchable, filterable map of your homes', true],
         ['profile', 'Me', 'Profile, headshot & contact', 'Photo, bio, phone, email, license', false],
-        ['leads', 'In', 'Open house sign-in', LIVE ? 'Sign-ins are emailed to the agent' : 'See who signed in', false]
+        ['leads', 'In', 'Open house sign-ins', 'See who signed in at your open houses', false]
       ].map(([k, ico, n, d, isNew]) => `<button class="type-btn" data-go="${k}"><span class="ico${isNew ? ' new' : ''}">${ico}</span><span style="flex:1"><b>${e(n)}</b><small>${e(d)}</small></span>${isNew ? '<span class="badge-new">NEW</span>' : ''}</button>`).join(''),
       wire: () => $$('[data-go]', body).forEach((b) => b.addEventListener('click', () => open(b.dataset.go)))
     },
@@ -405,7 +437,7 @@
     video: {
       title: 'Video message',
       html: () => `
-        ${LIVE ? '<p>Upload a short MP4 or MOV straight from your phone, or paste a YouTube or Vimeo link. Keep uploads under 25 MB (about a minute at 720p).</p>' : '<p>Paste a YouTube or Vimeo link. Uploading a video file works on live agent pages.</p>'}
+        ${LIVE ? '<p>Upload a short MP4 or MOV straight from your phone, or paste a YouTube or Vimeo link. The limit is 50 MB; under 25 MB (about a minute at 720p) loads best.</p>' : '<p>Paste a YouTube or Vimeo link. Uploading a video file works on live agent pages.</p>'}
         ${segHtml('vsrc', LIVE ? [['file', 'Upload a file'], ['link', 'YouTube or Vimeo link']] : [['link', 'YouTube or Vimeo link']], LIVE && (S.video.file || !S.video.url) ? 'file' : 'link')}
         <div id="vFileRow" class="field"><label class="btn file-btn" style="align-self:flex-start">Choose a video<input type="file" id="vFile" accept="video/mp4,video/quicktime,video/webm"></label></div>
         <label class="field" id="vUrlRow">Video link<input id="vUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${e(S.video.url)}"></label>
@@ -435,7 +467,7 @@
         if (fi) fi.addEventListener('change', () => {
           const f = fi.files && fi.files[0];
           if (!f) return;
-          if (f.size > VIDEO_MAX) { msg.textContent = 'That video is ' + Math.round(f.size / 1048576) + ' MB. The limit is 90 MB; under 25 MB is best. Try exporting it at 720p.'; fi.value = ''; return; }
+          if (f.size > VIDEO_MAX) { msg.textContent = 'That video is ' + Math.round(f.size / 1048576) + ' MB. The limit is 50 MB; under 25 MB is best. Try exporting it at 720p.'; fi.value = ''; return; }
           msg.textContent = f.size > VIDEO_WARN ? 'This video is ' + Math.round(f.size / 1048576) + ' MB. It will work, but it may load slowly on phones.' : '';
           newFile = f; upd();
         });
@@ -470,7 +502,7 @@
           <b style="font-size:15px">Google</b>
           ${segHtml('gmode', modes, g.mode)}
           <div id="gPlaces" class="field" style="gap:10px">
-            ${CFG.googleMapsKey || !LIVE ? '' : '<p style="color:var(--amber-dark)">Live Google reviews need a Google Maps API key. Add it on the admin page under Settings.</p>'}
+            ${CFG.googleMapsKey || !LIVE ? '' : '<p style="color:var(--amber-dark)">Live Google reviews need a Google Maps API key. The site admin adds it under Settings.</p>'}
             <p>Search for the agent's Google Business Profile (or their team's). The page then loads the live rating and up to 5 recent reviews from Google every time it's opened.</p>
             <div class="lookup"><label class="field">Business name and town<input id="gq" placeholder="e.g. Jordan Ellis Realtor Guilford CT" value="${e(g.placeName)}"></label><button class="btn btn-dark" id="gSearch" type="button">Search</button></div>
             <div id="gPicked">${g.placeId ? `<div class="picked">Linked: <b>${e(g.placeName || g.placeId)}</b></div>` : ''}</div>
@@ -509,7 +541,7 @@
         $('#gSearch', body).addEventListener('click', async () => {
           const q = $('#gq', body).value.trim();
           if (!q) return;
-          if (!CFG.googleMapsKey) { msg.textContent = LIVE ? 'Add a Google Maps API key on the admin page first.' : 'Live Google search works on live agent pages once a Google Maps key is added.'; return; }
+          if (!CFG.googleMapsKey) { msg.textContent = LIVE ? 'The site admin needs to add a Google Maps API key first.' : 'Live Google search works on live agent pages once a Google Maps key is added.'; return; }
           msg.textContent = 'Searching Google…';
           try {
             await loadMaps(CFG.googleMapsKey);
@@ -617,8 +649,8 @@
     leads: {
       title: 'Open house sign-in',
       html: () => {
-        if (LIVE) return `<p>When a visitor signs in on the live page, their email app opens with a message to ${e(S.agent.email || 'the agent')} containing their name, contact info and the home. Storing sign-ins in a dashboard needs a real backend, which comes after this prototype.</p><div class="actions"><button class="btn btn-primary" type="button" onclick="document.getElementById('dlg').close()">Got it</button></div>`;
-        const l = S.leads || [];
+        const l = LIVE ? LEADS.map((x) => ({ ...x, at: x.created_at })) : (S.leads || []);
+        if (LIVE) return l.length ? l.map((x) => `<div class="card block"><span class="grow"><b>${e(x.name)}</b><small>${e(x.contact)}${x.home ? ' · ' + e(x.home) : ''} · ${e(new Date(x.at).toLocaleString())}</small></span></div>`).join('') : '<p>No sign-ins yet. Visitors who use the open house form on your page show up here.</p>';
         return l.length ? l.map((x) => `<div class="card block"><span class="grow"><b>${e(x.name)}</b><small>${e(x.contact)}${x.home ? ' · ' + e(x.home) : ''} · ${e(new Date(x.at).toLocaleString())}</small></span></div>`).join('') + '<div class="actions"><button class="btn" id="lClear" type="button">Clear sign-ins</button></div>' : '<p>No sign-ins yet. Open the client page and try the open house form.</p>';
       },
       wire: () => { const c = $('#lClear', body); if (c) c.addEventListener('click', () => { S.leads = []; dlg.close(); changed('Sign-ins cleared'); }); }

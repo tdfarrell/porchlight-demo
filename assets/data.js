@@ -114,6 +114,8 @@ const PL = {
     if (PL.overrides[p]) return PL.overrides[p];
     if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(p)) return p;
     if (/^media\/[\w.\-/]+$/.test(p) && !p.includes('..')) return p;
+    const c = window.PL_CONFIG || {};
+    if (c.supabaseUrl && p.startsWith(c.supabaseUrl + '/storage/v1/object/public/media/') && !p.includes('..')) return p;
     return '';
   },
   statusLabel: { sold: 'Sold', active: 'Active', soon: 'Coming Soon' },

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Porchlight</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body { background: var(--navy); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+  .logo { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-family: var(--display); font-size: 22px; font-weight: 700; margin-bottom: 20px; }
+  .box { width: min(440px, 100%); background: #fff; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+  .box h1 { font-size: 24px; }
+  .box p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  .box .btn { width: 100%; min-height: 48px; }
+  .switch-link { background: none; border: none; color: var(--navy); font-weight: 600; text-decoration: underline; padding: 0; font-size: 14px; }
+  .msg { font-size: 14px; font-weight: 600; margin: 0; }
+  .msg.err { color: #B42318; }
+  pre { background: #F4F2EE; border-radius: 10px; padding: 12px; font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 0; }
+</style>
+</head>
+<body>
+<a class="logo" href="index.html"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="14" r="2.2" fill="#F2B544"/></svg>Porchlight</a>
+<main class="box" id="box" aria-live="polite"><p>Loading…</p></main>
+<script src="assets/config.js"></script>
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/db.js"></script>
+<script src="assets/login.js"></script>
+</body>
+</html>

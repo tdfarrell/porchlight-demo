@@ -15,23 +15,13 @@
 <body>
 <header class="admin-top">
   <a class="logo" href="index.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="14" r="2.2" fill="#F2B544"/></svg>Porchlight <span>Admin</span></a>
-  <div class="admin-who" id="who" hidden><span id="repoName"></span><button class="btn btn-sm" id="settingsBtn">Settings</button><button class="btn btn-sm" id="signOut">Sign out</button></div>
+  <div class="admin-who" id="who" hidden><span id="whoEmail"></span><button class="btn btn-sm" id="settingsBtn">Settings</button><button class="btn btn-sm" id="signOut">Sign out</button></div>
 </header>
 
 <main class="admin-main">
-  <section id="signin" class="card signin" hidden>
-    <h1>Sign in</h1>
-    <p>The prototype stores everything in your GitHub repo, so admin access is a GitHub key that can save to that repo. It stays in this browser only.</p>
-    <ol>
-      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → new fine-grained token</a>.</li>
-      <li>Repository access: <b>Only select repositories</b> → <b id="repoHint">porchlight-demo</b>.</li>
-      <li>Permissions → Repository → <b>Contents: Read and write</b>. Nothing else.</li>
-      <li>Generate, copy it, and paste it here.</li>
-    </ol>
-    <label class="field">Repository<input id="repoIn" autocomplete="off"></label>
-    <label class="field">GitHub token<input id="tokenIn" type="password" autocomplete="off" placeholder="github_pat_..."></label>
-    <p class="status-msg" id="signMsg" role="status"></p>
-    <button class="btn btn-dark" id="signBtn">Sign in</button>
+  <section id="gate" class="card signin" hidden>
+    <h1 id="gateTitle">Admin</h1>
+    <div id="gateBody"></div>
   </section>
 
   <section id="dash" hidden>
@@ -46,7 +36,7 @@
         <tbody id="rows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
       </table>
     </div>
-    <p class="muted small-note">New pages and changes go live about a minute after saving, once GitHub Pages rebuilds.</p>
+    <div id="importNote"></div>
   </section>
 </main>
 
@@ -56,8 +46,10 @@
 </dialog>
 
 <script src="assets/vendor/qrcode.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/vendor/supabase.js"></script>
 <script src="assets/data.js"></script>
-<script src="assets/gh.js"></script>
+<script src="assets/db.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>

@@ -25,6 +25,7 @@
   let isDesk = mq.matches;
   const MAIN = ['video', 'homes', 'about'];
   let google = { key: '', data: null, state: 'idle' };
+  let BACKEND = false; // true when this live page came from Supabase (sign-ins are saved there)
 
   function stars(n) { const r = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★★★★★'.slice(0, r) + '☆☆☆☆☆'.slice(0, 5 - r); }
   function tel(p) { return String(p || '').replace(/[^\d+]/g, ''); }
@@ -158,10 +159,10 @@
       return `<section class="sec about"><h2>About me</h2><div class="card" style="padding:16px"><p style="white-space:pre-line">${e(S.agent.bio)}</p></div></section>`;
     },
     openhouse() {
-      if (LIVE && !S.agent.email) return '';
+      if (MODE === 'live' && !BACKEND && !S.agent.email) return '';
       return `<section class="sec"><div class="oh">
         <h3 style="font-size:17px;font-weight:600">At one of my open houses?</h3>
-        <p>${LIVE ? `Sign in and your info goes straight to ${e(first(S.agent.name))} by email.` : 'Sign in to get the disclosure packet and new listings like this one.'}</p>
+        <p>${LIVE ? `Leave your name and contact info and ${e(first(S.agent.name))} will follow up.` : 'Sign in to get the disclosure packet and new listings like this one.'}</p>
         <form id="ohForm"><label class="sr-only" for="ohName">Name</label><input id="ohName" required placeholder="Your name" autocomplete="name"><label class="sr-only" for="ohContact">Email or phone</label><input id="ohContact" required placeholder="Email or phone"><label class="sr-only" for="ohAddr">Which open house?</label><input id="ohAddr" placeholder="Which home? (optional)"><button class="btn btn-primary" type="submit">Sign in</button></form>
       </div></section>`;
     }
@@ -304,6 +305,14 @@
       const name = document.getElementById('ohName').value.trim();
       const contact = document.getElementById('ohContact').value.trim();
       const addr = document.getElementById('ohAddr').value.trim();
+      if (MODE === 'live' && BACKEND) {
+        const btn = f.querySelector('button'); btn.disabled = true;
+        sbFetch('leads', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ agent_slug: S.slug, name, contact, home: addr || null }) })
+          .then((r) => { if (!r.ok) throw new Error(); toast("Thanks! You're signed in. " + first(S.agent.name) + ' will be in touch.'); f.reset(); })
+          .catch(() => toast("Sorry, that didn't go through. Please try again."))
+          .finally(() => { btn.disabled = false; });
+        return;
+      }
       if (LIVE) {
         const subject = 'Open house sign-in: ' + name;
         const bodyTxt = `Name: ${name}\nContact: ${contact}${addr ? '\nOpen house: ' + addr : ''}\n\nSent from your Porchlight page.`;
@@ -343,6 +352,29 @@
       return;
     }
     const slug = String(window.PL_SLUG).replace(/[^a-z0-9-]/g, '');
+    const notFound = () => { document.getElementById('app').innerHTML = `<div class="sec" style="padding:80px 24px;text-align:center"><h1 style="font-size:26px">Page not available</h1><p class="muted">There's no Porchlight page at this address, or it's been turned off. Check the link and try again.</p></div>`; };
+    if (!slug) { notFound(); return; }
+    const C = window.PL_CONFIG || {};
+    let row = null, backendOk = false;
+    if (C.supabaseUrl && C.supabaseKey) {
+      try {
+        const [a, st] = await Promise.all([
+          sbFetch('agents?slug=eq.' + encodeURIComponent(slug) + '&select=slug,name,status,profile').then((r) => { if (!r.ok) throw new Error('backend'); return r.json(); }),
+          sbFetch('settings?id=eq.1&select=google_maps_key').then((r) => (r.ok ? r.json() : [])).catch(() => [])
+        ]);
+        row = a[0] || null;
+        if (st[0]) CFG.googleMapsKey = st[0].google_maps_key || '';
+        BACKEND = true; backendOk = true;
+      } catch (err) { /* backend unreachable: fall back to repo data below */ }
+    }
+    if (row) {
+      S = PL.normalize(Object.assign({}, row.profile || {}, { slug, status: row.status }));
+      if (!S.agent.name) S.agent.name = row.name;
+      render();
+      return;
+    }
+    if (backendOk) { notFound(); return; } // no row: missing, or turned off by the admin
+    /* Pages saved by the earlier GitHub-only prototype, used only when the backend isn't set up or can't be reached. */
     try {
       const [p, c] = await Promise.all([
         fetch('data/agents/' + slug + '/profile.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('missing'); return r.json(); }),
@@ -350,10 +382,15 @@
       ]);
       CFG = Object.assign(CFG, c);
       S = PL.normalize(p);
+      BACKEND = false;
       render();
-    } catch (err) {
-      document.getElementById('app').innerHTML = `<div class="sec" style="padding:80px 24px;text-align:center"><h1 style="font-size:26px">Page not found</h1><p class="muted">This agent page doesn't exist yet, or it was just created. Try again in a minute.</p></div>`;
-    }
+    } catch (err) { notFound(); }
+  }
+  function sbFetch(path, opts = {}) {
+    const C = window.PL_CONFIG || {};
+    const headers = { apikey: C.supabaseKey, 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    if (/^eyJ/.test(C.supabaseKey)) headers.Authorization = 'Bearer ' + C.supabaseKey;
+    return fetch(C.supabaseUrl + '/rest/v1/' + path, { ...opts, headers, cache: 'no-store' });
   }
   boot();
 })();

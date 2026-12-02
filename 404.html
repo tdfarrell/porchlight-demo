@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  /* Agent pages live at /<repo>/<slug>/. GitHub Pages serves this file for any address without its own file,
+     so new agents work without a file of their own. */
+  (function () {
+    var seg = location.pathname.split('/').filter(Boolean);
+    var base = '/';
+    if (/\.github\.io$/i.test(location.hostname) && seg.length) { base = '/' + seg[0] + '/'; seg = seg.slice(1); }
+    document.write('<base href="' + base + '">');
+    var slug = (seg.length === 1 || (seg.length === 2 && seg[1] === 'index.html')) ? seg[0].toLowerCase() : '';
+    window.PL_SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug) ? slug : '-';
+  })();
+</script>
+<title>Porchlight</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/profile.css">
+</head>
+<body>
+<main class="profile" id="app" aria-live="polite"></main>
+<script src="assets/config.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/profile.js"></script>
+</body>
+</html>
