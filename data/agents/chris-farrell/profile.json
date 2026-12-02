@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "slug": "chris-farrell",
+  "status": "invited",
+  "created": "2026-12-02T20:13:20.878Z",
+  "agent": {
+    "name": "Chris Farrell",
+    "title": "Licensed Real Estate Salesperson",
+    "brokerage": "",
+    "area": "Connecticut",
+    "phone": "",
+    "email": "farrellmichaelchris@gmail.com",
+    "license": "",
+    "homesSold": "",
+    "years": "",
+    "photo": "",
+    "bio": "",
+    "brokerAddress": "",
+    "brokerPhone": ""
+  },
+  "sections": [
+    {
+      "id": "contact",
+      "label": "Quick contact",
+      "on": true
+    },
+    {
+      "id": "video",
+      "label": "Video message",
+      "on": true
+    },
+    {
+      "id": "reviews",
+      "label": "Reviews",
+      "on": true
+    },
+    {
+      "id": "portals",
+      "label": "Find me on",
+      "on": true
+    },
+    {
+      "id": "homes",
+      "label": "Property map",
+      "on": true
+    },
+    {
+      "id": "about",
+      "label": "About me",
+      "on": true
+    },
+    {
+      "id": "openhouse",
+      "label": "Open house sign-in",
+      "on": true
+    }
+  ],
+  "reviews": {
+    "google": {
+      "mode": "off",
+      "placeId": "",
+      "placeName": "",
+      "url": "",
+      "rating": "",
+      "count": "",
+      "show": 3
+    },
+    "zillow": {
+      "url": "",
+      "rating": "",
+      "count": ""
+    },
+    "samples": []
+  },
+  "homes": [],
+  "video": {
+    "file": "",
+    "url": "",
+    "captions": true
+  },
+  "portals": {
+    "zillow": "",
+    "homes": "",
+    "realtor": ""
+  },
+  "map": {
+    "showSold": true,
+    "showSearch": true,
+    "showMap": true
+  },
+  "leads": []
+}

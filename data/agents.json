@@ -9,6 +9,16 @@
       "created": "2026-12-02T20:02:55.823Z",
       "updated": "2026-12-02T20:02:55.823Z",
       "homes": 7
+    },
+    {
+      "slug": "chris-farrell",
+      "name": "Chris Farrell",
+      "email": "farrellmichaelchris@gmail.com",
+      "brokerage": "",
+      "status": "invited",
+      "created": "2026-12-02T20:13:20.878Z",
+      "updated": "2026-12-02T20:13:20.878Z",
+      "homes": 0
     }
   ]
 }
