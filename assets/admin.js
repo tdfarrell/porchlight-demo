@@ -172,15 +172,31 @@
           INDEX = idx; render();
           openDlg('Agent created', `<p><b>${e(name)}</b>'s page is set up and goes live in about a minute.</p>
             <div class="copy-row"><input class="field-like" readonly value="${e(pageUrl(slug))}" aria-label="Page link"><button class="btn btn-sm" id="cp1" type="button">Copy</button></div>
+            <p class="status-msg" id="liveMsg" role="status">Going live… GitHub Pages usually takes about a minute.</p>
             <p>Next: add their details, headshot, video, homes and reviews in the editor, then send the invite.</p>
             <div class="actions"><button class="btn" type="button" id="goInv">Send invite</button><a class="btn btn-dark" href="${e(editUrl(slug))}">Open editor</a></div>`, () => {
             $('#cp1').addEventListener('click', () => copy(pageUrl(slug)));
             $('#goInv').addEventListener('click', () => openInvite(slug));
+            waitLive(slug, $('#liveMsg'));
           });
         } catch (err) { msg.textContent = "Couldn't create the agent: " + err.message; $('#nSave').disabled = false; }
       });
     });
     setTimeout(() => $('#nName').focus(), 30);
+  }
+
+  /* Poll the public page until GitHub Pages has published it. */
+  async function waitLive(slug, el) {
+    const url = pageUrl(slug);
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, i === 0 ? 15000 : 10000));
+      if (!el.isConnected) return;
+      try {
+        const res = await fetch(url + '?check=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) { el.innerHTML = `Live now: <a href="${e(url)}" target="_blank" rel="noopener">open the page</a>`; el.style.color = 'var(--green)'; return; }
+      } catch (err) { /* keep waiting */ }
+    }
+    if (el.isConnected) el.textContent = 'Still publishing. Check the repo\'s Actions tab if it doesn\'t appear in a few minutes.';
   }
 
   function stubHtml(slug, name) {
